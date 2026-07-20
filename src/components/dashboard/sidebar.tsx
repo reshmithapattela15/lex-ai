@@ -37,6 +37,8 @@ import {
   Users,
   CreditCard,
   FileStack,
+  GitBranch,
+  HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -75,6 +77,7 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { id: "risk", label: "Risk Detection", icon: ShieldAlert },
       { id: "compare", label: "Compare Contracts", icon: GitCompare },
       { id: "shares", label: "Document Sharing", icon: Share2 },
+      { id: "versions", label: "Doc Versions", icon: GitBranch },
     ],
   },
   {
@@ -98,6 +101,7 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { id: "notifications", label: "Notifications", icon: Bell },
       { id: "settings", label: "Settings", icon: Settings },
       { id: "billing", label: "Billing", icon: CreditCard },
+      { id: "help", label: "Help Center", icon: HelpCircle },
       { id: "profile", label: "Profile", icon: User },
     ],
   },

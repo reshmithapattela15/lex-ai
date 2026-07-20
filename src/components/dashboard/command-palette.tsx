@@ -22,6 +22,8 @@ import {
   Languages,
   CreditCard,
   FileStack,
+  HelpCircle,
+  GitBranch,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -47,6 +49,7 @@ const commands: {
   { id: "review", label: "Contract Review", icon: FileText, group: "Navigation" },
   { id: "risk", label: "Risk Detection", icon: ShieldAlert, group: "Navigation" },
   { id: "compare", label: "Compare Contracts", icon: GitCompare, group: "Navigation" },
+  { id: "versions", label: "Doc Versions", icon: GitBranch, group: "Navigation" },
   { id: "cases", label: "Case Law Search", icon: Search, group: "Legal Tools" },
   { id: "dictionary", label: "Legal Dictionary", icon: BookOpen, group: "Legal Tools" },
   { id: "notices", label: "Legal Notices", icon: FileSignature, group: "Legal Tools" },
@@ -57,6 +60,7 @@ const commands: {
   { id: "bookmarks", label: "Bookmarks", icon: Bookmark, group: "Legal Tools" },
   { id: "settings", label: "Settings", icon: Settings, group: "Account" },
   { id: "billing", label: "Billing", icon: CreditCard, group: "Account" },
+  { id: "help", label: "Help Center", icon: HelpCircle, group: "Account" },
   { id: "profile", label: "Profile", icon: User, group: "Account" },
 ];
 

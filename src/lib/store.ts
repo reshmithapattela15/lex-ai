@@ -21,11 +21,13 @@ export type DashboardView =
   | "calendar"
   | "history"
   | "bookmarks"
+  | "versions"
   | "insights"
   | "notifications"
   | "team"
   | "settings"
   | "billing"
+  | "help"
   | "profile";
 
 interface AppState {

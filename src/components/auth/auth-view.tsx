@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Scale,
@@ -13,6 +13,11 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
+  Shield,
+  Zap,
+  Sparkles,
+  FileText,
+  MessageSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +34,22 @@ export function AuthView() {
   const [company, setCompany] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Password strength calculation
+  const passwordStrength = useMemo(() => {
+    if (!password) return { score: 0, label: "", color: "" };
+    let score = 0;
+    if (password.length >= 6) score++;
+    if (password.length >= 10) score++;
+    if (/[A-Z]/.test(password)) score++;
+    if (/[0-9]/.test(password)) score++;
+    if (/[^A-Za-z0-9]/.test(password)) score++;
+    if (score <= 1) return { score, label: "Weak", color: "bg-red-500" };
+    if (score <= 2) return { score, label: "Fair", color: "bg-amber-500" };
+    if (score <= 3) return { score, label: "Good", color: "bg-yellow-500" };
+    if (score <= 4) return { score, label: "Strong", color: "bg-emerald-500" };
+    return { score, label: "Very Strong", color: "bg-emerald-600" };
+  }, [password]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +94,13 @@ export function AuthView() {
     toast.info("Google login would be configured with Clerk in production.");
   };
 
+  const featureHighlights = [
+    { icon: FileText, label: "AI Contract Review", desc: "Instant clause analysis" },
+    { icon: Shield, label: "Risk Detection", desc: "Spot hidden dangers" },
+    { icon: MessageSquare, label: "Legal AI Chat", desc: "Ask anything" },
+    { icon: Zap, label: "50K+ Contracts", desc: "Analyzed & trusted" },
+  ];
+
   return (
     <div className="min-h-screen flex flex-col bg-background mesh-bg">
       {/* Top bar */}
@@ -95,12 +123,76 @@ export function AuthView() {
       </div>
 
       <div className="flex-1 flex items-center justify-center px-4 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md"
-        >
-          <div className="glass rounded-3xl p-8 shadow-2xl">
+        <div className="w-full max-w-5xl grid lg:grid-cols-2 gap-8 items-center">
+          {/* Left side - Feature highlights (hidden on mobile) */}
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6 }}
+            className="hidden lg:block"
+          >
+            <div className="space-y-8">
+              <div>
+                <h2 className="text-3xl font-bold tracking-tight mb-2">
+                  Your <span className="gradient-text">AI-powered</span> legal partner
+                </h2>
+                <p className="text-muted-foreground text-lg">
+                  Join 12,000+ lawyers who trust LexAI for smarter contract review.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                {featureHighlights.map((feature, i) => (
+                  <motion.div
+                    key={feature.label}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3 + i * 0.1, duration: 0.4 }}
+                    className="glass-card rounded-xl p-4 card-hover"
+                  >
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-bg text-white mb-2">
+                      <feature.icon className="h-4 w-4" />
+                    </div>
+                    <h4 className="text-sm font-semibold">{feature.label}</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">{feature.desc}</p>
+                  </motion.div>
+                ))}
+              </div>
+              {/* Social proof */}
+              <div className="flex items-center gap-3 pt-2">
+                <div className="flex -space-x-2">
+                  {["A", "B", "C", "D"].map((letter) => (
+                    <div key={letter} className="flex h-8 w-8 items-center justify-center rounded-full gradient-bg text-white text-xs font-semibold ring-2 ring-background">
+                      {letter}
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <span key={s} className="text-amber-500 text-xs">★</span>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">4.9/5 from 2,000+ reviews</p>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Right side - Auth form */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="w-full max-w-md mx-auto lg:mx-0"
+          >
+          <div className="glass rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+            {/* Decorative sparkles */}
+            <motion.div
+              animate={{ y: [-3, 3, -3], rotate: [0, 10, -10, 0] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute top-4 right-4"
+            >
+              <Sparkles className="h-5 w-5 text-primary/20" />
+            </motion.div>
             {/* Logo */}
             <div className="flex flex-col items-center text-center mb-8">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl gradient-bg shadow-lg mb-4">
@@ -251,6 +343,35 @@ export function AuthView() {
                     )}
                   </button>
                 </div>
+                {/* Password strength indicator */}
+                {authMode === "signup" && password.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    className="space-y-1.5"
+                  >
+                    <div className="flex gap-1">
+                      {[1, 2, 3, 4, 5].map((level) => (
+                        <div
+                          key={level}
+                          className={`h-1 flex-1 rounded-full transition-all duration-300 ${
+                            passwordStrength.score >= level
+                              ? passwordStrength.color
+                              : "bg-secondary"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className={`text-[11px] font-medium ${
+                      passwordStrength.score <= 1 ? "text-red-500" :
+                      passwordStrength.score <= 2 ? "text-amber-500" :
+                      passwordStrength.score <= 3 ? "text-yellow-600" :
+                      "text-emerald-500"
+                    }`}>
+                      {passwordStrength.label}
+                    </p>
+                  </motion.div>
+                )}
               </div>
 
               <Button
@@ -328,6 +449,7 @@ export function AuthView() {
             🔒 Your data is encrypted and never shared
           </Badge>
         </motion.div>
+        </div>
       </div>
     </div>
   );

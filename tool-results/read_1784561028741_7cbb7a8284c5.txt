@@ -1,0 +1,707 @@
+     1→"use client";
+     2→
+     3→import { useState, useEffect, useMemo, useCallback } from "react";
+     4→import { motion, AnimatePresence } from "framer-motion";
+     5→import {
+     6→  Bookmark,
+     7→  BookmarkIcon,
+     8→  Search,
+     9→  Trash2,
+    10→  Eye,
+    11→  FileText,
+    12→  BookOpen,
+    13→  Gavel,
+    14→  FileSignature,
+    15→  Loader2,
+    16→  Clock,
+    17→  ArrowUpDown,
+    18→  Calendar,
+    19→  X,
+    20→  Sparkles,
+    21→} from "lucide-react";
+    22→import {
+    23→  Card,
+    24→  CardContent,
+    25→  CardDescription,
+    26→  CardHeader,
+    27→  CardTitle,
+    28→} from "@/components/ui/card";
+    29→import { Button } from "@/components/ui/button";
+    30→import { Badge } from "@/components/ui/badge";
+    31→import { Input } from "@/components/ui/input";
+    32→import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+    33→import {
+    34→  Dialog,
+    35→  DialogContent,
+    36→  DialogDescription,
+    37→  DialogHeader,
+    38→  DialogTitle,
+    39→} from "@/components/ui/dialog";
+    40→import {
+    41→  Select,
+    42→  SelectContent,
+    43→  SelectItem,
+    44→  SelectTrigger,
+    45→  SelectValue,
+    46→} from "@/components/ui/select";
+    47→import { ScrollArea } from "@/components/ui/scroll-area";
+    48→import { toast } from "sonner";
+    49→
+    50→type BookmarkType = "clause" | "term" | "case" | "notice";
+    51→
+    52→interface BookmarkItem {
+    53→  id: string;
+    54→  type: BookmarkType;
+    55→  title: string;
+    56→  content: string;
+    57→  meta: Record<string, unknown>;
+    58→  createdAt: string;
+    59→}
+    60→
+    61→interface TypeConfig {
+    62→  icon: typeof FileText;
+    63→  label: string;
+    64→  badgeClass: string;
+    65→  iconBg: string;
+    66→  iconColor: string;
+    67→}
+    68→
+    69→const typeConfig: Record<BookmarkType, TypeConfig> = {
+    70→  clause: {
+    71→    icon: FileText,
+    72→    label: "Clause",
+    73→    badgeClass:
+    74→      "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+    75→    iconBg: "bg-amber-100 dark:bg-amber-900/40",
+    76→    iconColor: "text-amber-600 dark:text-amber-400",
+    77→  },
+    78→  term: {
+    79→    icon: BookOpen,
+    80→    label: "Term",
+    81→    badgeClass:
+    82→      "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
+    83→    iconBg: "bg-emerald-100 dark:bg-emerald-900/40",
+    84→    iconColor: "text-emerald-600 dark:text-emerald-400",
+    85→  },
+    86→  case: {
+    87→    icon: Gavel,
+    88→    label: "Case",
+    89→    badgeClass:
+    90→      "bg-stone-100 text-stone-800 dark:bg-stone-800/40 dark:text-stone-300",
+    91→    iconBg: "bg-stone-100 dark:bg-stone-800/40",
+    92→    iconColor: "text-stone-600 dark:text-stone-300",
+    93→  },
+    94→  notice: {
+    95→    icon: FileSignature,
+    96→    label: "Notice",
+    97→    badgeClass:
+    98→      "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
+    99→    iconBg: "bg-orange-100 dark:bg-orange-900/40",
+   100→    iconColor: "text-orange-600 dark:text-orange-400",
+   101→  },
+   102→};
+   103→
+   104→type SortOption = "newest" | "oldest" | "alpha";
+   105→
+   106→const sortOptions: { value: SortOption; label: string }[] = [
+   107→  { value: "newest", label: "Newest first" },
+   108→  { value: "oldest", label: "Oldest first" },
+   109→  { value: "alpha", label: "Alphabetical" },
+   110→];
+   111→
+   112→function formatRelativeTime(dateStr: string): string {
+   113→  const diff = Date.now() - new Date(dateStr).getTime();
+   114→  const mins = Math.floor(diff / 60000);
+   115→  if (mins < 1) return "just now";
+   116→  if (mins < 60) return `${mins}m ago`;
+   117→  const hours = Math.floor(mins / 60);
+   118→  if (hours < 24) return `${hours}h ago`;
+   119→  const days = Math.floor(hours / 24);
+   120→  if (days < 30) return `${days}d ago`;
+   121→  const months = Math.floor(days / 30);
+   122→  if (months < 12) return `${months}mo ago`;
+   123→  const years = Math.floor(months / 12);
+   124→  return `${years}y ago`;
+   125→}
+   126→
+   127→function formatFullDate(dateStr: string): string {
+   128→  const d = new Date(dateStr);
+   129→  return d.toLocaleString(undefined, {
+   130→    year: "numeric",
+   131→    month: "short",
+   132→    day: "numeric",
+   133→    hour: "2-digit",
+   134→    minute: "2-digit",
+   135→  });
+   136→}
+   137→
+   138→function truncate(text: string, max: number = 100): string {
+   139→  if (!text) return "";
+   140→  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+   141→}
+   142→
+   143→export function BookmarksView() {
+   144→  const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
+   145→  const [loading, setLoading] = useState(true);
+   146→  const [activeTab, setActiveTab] = useState<"all" | BookmarkType>("all");
+   147→  const [search, setSearch] = useState("");
+   148→  const [sort, setSort] = useState<SortOption>("newest");
+   149→  const [selected, setSelected] = useState<BookmarkItem | null>(null);
+   150→  const [detailOpen, setDetailOpen] = useState(false);
+   151→  const [deleteId, setDeleteId] = useState<string | null>(null);
+   152→
+   153→  const loadBookmarks = useCallback(async () => {
+   154→    setLoading(true);
+   155→    try {
+   156→      const res = await fetch("/api/bookmarks");
+   157→      const data = await res.json();
+   158→      if (Array.isArray(data.bookmarks)) {
+   159→        setBookmarks(data.bookmarks as BookmarkItem[]);
+   160→      }
+   161→    } catch {
+   162→      toast.error("Failed to load bookmarks");
+   163→    } finally {
+   164→      setLoading(false);
+   165→    }
+   166→  }, []);
+   167→
+   168→  useEffect(() => {
+   169→    loadBookmarks();
+   170→  }, [loadBookmarks]);
+   171→
+   172→  const counts = useMemo(() => {
+   173→    const c = { all: bookmarks.length, clause: 0, term: 0, case: 0, notice: 0 };
+   174→    for (const b of bookmarks) {
+   175→      if (b.type in c) c[b.type as keyof typeof c] += 1;
+   176→    }
+   177→    return c;
+   178→  }, [bookmarks]);
+   179→
+   180→  const filtered = useMemo(() => {
+   181→    const q = search.trim().toLowerCase();
+   182→    let list = bookmarks.filter((b) => {
+   183→      const matchesTab = activeTab === "all" || b.type === activeTab;
+   184→      if (!matchesTab) return false;
+   185→      if (!q) return true;
+   186→      return (
+   187→        b.title.toLowerCase().includes(q) ||
+   188→        (b.content || "").toLowerCase().includes(q)
+   189→      );
+   190→    });
+   191→
+   192→    list = [...list].sort((a, b) => {
+   193→      if (sort === "newest") {
+   194→        return (
+   195→          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+   196→        );
+   197→      }
+   198→      if (sort === "oldest") {
+   199→        return (
+   200→          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+   201→        );
+   202→      }
+   203→      // alphabetical
+   204→      return a.title.localeCompare(b.title);
+   205→    });
+   206→
+   207→    return list;
+   208→  }, [bookmarks, activeTab, search, sort]);
+   209→
+   210→  const handleDelete = async (id: string) => {
+   211→    setDeleteId(id);
+   212→    try {
+   213→      const res = await fetch(`/api/bookmarks?id=${encodeURIComponent(id)}`, {
+   214→        method: "DELETE",
+   215→      });
+   216→      const data = await res.json();
+   217→      if (!res.ok) throw new Error(data.error || "Failed to delete");
+   218→      setBookmarks((prev) => prev.filter((b) => b.id !== id));
+   219→      if (selected?.id === id) {
+   220→        setDetailOpen(false);
+   221→        setSelected(null);
+   222→      }
+   223→      toast.success("Bookmark removed");
+   224→    } catch (error) {
+   225→      toast.error(
+   226→        error instanceof Error ? error.message : "Failed to delete bookmark"
+   227→      );
+   228→    } finally {
+   229→      setDeleteId(null);
+   230→    }
+   231→  };
+   232→
+   233→  const openDetail = (b: BookmarkItem) => {
+   234→    setSelected(b);
+   235→    setDetailOpen(true);
+   236→  };
+   237→
+   238→  const stats = [
+   239→    {
+   240→      key: "total",
+   241→      label: "Total Bookmarks",
+   242→      value: counts.all,
+   243→      icon: Bookmark,
+   244→      iconBg: "gradient-bg",
+   245→      iconColor: "text-white",
+   246→      accent: "from-amber-500/10 to-orange-500/10",
+   247→    },
+   248→    {
+   249→      key: "clause",
+   250→      label: "Clauses",
+   251→      value: counts.clause,
+   252→      icon: FileText,
+   253→      iconBg: "bg-amber-100 dark:bg-amber-900/40",
+   254→      iconColor: "text-amber-600 dark:text-amber-400",
+   255→      accent: "from-amber-500/10 to-amber-400/5",
+   256→    },
+   257→    {
+   258→      key: "term",
+   259→      label: "Terms",
+   260→      value: counts.term,
+   261→      icon: BookOpen,
+   262→      iconBg: "bg-emerald-100 dark:bg-emerald-900/40",
+   263→      iconColor: "text-emerald-600 dark:text-emerald-400",
+   264→      accent: "from-emerald-500/10 to-emerald-400/5",
+   265→    },
+   266→    {
+   267→      key: "case",
+   268→      label: "Cases",
+   269→      value: counts.case,
+   270→      icon: Gavel,
+   271→      iconBg: "bg-stone-100 dark:bg-stone-800/40",
+   272→      iconColor: "text-stone-600 dark:text-stone-300",
+   273→      accent: "from-stone-500/10 to-stone-400/5",
+   274→    },
+   275→  ];
+   276→
+   277→  return (
+   278→    <div className="space-y-6 max-w-7xl mx-auto">
+   279→      {/* Header */}
+   280→      <div className="space-y-2">
+   281→        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
+   282→          <Bookmark className="h-7 w-7 text-primary" />
+   283→          <span className="text-gradient-animated">Bookmarks &amp; Saved Items</span>
+   284→        </h1>
+   285→        <p className="text-muted-foreground">
+   286→          Save and organize your favorite clauses, dictionary terms, cases, and
+   287→          notices for quick access.
+   288→        </p>
+   289→      </div>
+   290→
+   291→      {/* Quick Stats */}
+   292→      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
+   293→        {stats.map((stat, i) => (
+   294→          <motion.div
+   295→            key={stat.key}
+   296→            initial={{ opacity: 0, y: 12 }}
+   297→            animate={{ opacity: 1, y: 0 }}
+   298→            transition={{ delay: i * 0.06, duration: 0.3, ease: "easeOut" }}
+   299→          >
+   300→            <Card
+   301→              className={`card-hover card-glow relative overflow-hidden bg-gradient-to-br ${stat.accent} border-border/50`}
+   302→            >
+   303→              <CardContent className="p-4 lg:p-5">
+   304→                <div className="flex items-start justify-between gap-3">
+   305→                  <div className="space-y-1 min-w-0">
+   306→                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider truncate">
+   307→                      {stat.label}
+   308→                    </p>
+   309→                    <motion.p
+   310→                      key={stat.value}
+   311→                      initial={{ opacity: 0, scale: 0.8 }}
+   312→                      animate={{ opacity: 1, scale: 1 }}
+   313→                      transition={{ duration: 0.25 }}
+   314→                      className="text-2xl lg:text-3xl font-bold tracking-tight"
+   315→                    >
+   316→                      {stat.value}
+   317→                    </motion.p>
+   318→                  </div>
+   319→                  <div
+   320→                    className={`h-10 w-10 lg:h-11 lg:w-11 rounded-xl ${stat.iconBg} flex items-center justify-center shrink-0`}
+   321→                  >
+   322→                    <stat.icon className={`h-5 w-5 ${stat.iconColor}`} />
+   323→                  </div>
+   324→                </div>
+   325→              </CardContent>
+   326→            </Card>
+   327→          </motion.div>
+   328→        ))}
+   329→      </div>
+   330→
+   331→      {/* Search + Sort */}
+   332→      <Card className="glass-card">
+   333→        <CardContent className="p-4">
+   334→          <div className="flex flex-col sm:flex-row gap-3">
+   335→            <div className="flex-1 relative">
+   336→              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+   337→              <Input
+   338→                value={search}
+   339→                onChange={(e) => setSearch(e.target.value)}
+   340→                placeholder="Search bookmarks by title or content..."
+   341→                className="pl-10 h-11 glass-input"
+   342→              />
+   343→              {search && (
+   344→                <button
+   345→                  onClick={() => setSearch("")}
+   346→                  className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-colors"
+   347→                  aria-label="Clear search"
+   348→                >
+   349→                  <X className="h-4 w-4" />
+   350→                </button>
+   351→              )}
+   352→            </div>
+   353→            <div className="flex items-center gap-2">
+   354→              <div className="flex items-center gap-1.5 text-muted-foreground text-sm shrink-0">
+   355→                <ArrowUpDown className="h-4 w-4" />
+   356→                <span className="hidden sm:inline">Sort</span>
+   357→              </div>
+   358→              <Select
+   359→                value={sort}
+   360→                onValueChange={(v) => setSort(v as SortOption)}
+   361→              >
+   362→                <SelectTrigger className="w-full sm:w-[170px] h-11 glass-input">
+   363→                  <SelectValue placeholder="Sort by" />
+   364→                </SelectTrigger>
+   365→                <SelectContent>
+   366→                  {sortOptions.map((opt) => (
+   367→                    <SelectItem key={opt.value} value={opt.value}>
+   368→                      {opt.label}
+   369→                    </SelectItem>
+   370→                  ))}
+   371→                </SelectContent>
+   372→              </Select>
+   373→            </div>
+   374→          </div>
+   375→        </CardContent>
+   376→      </Card>
+   377→
+   378→      {/* Filter Tabs */}
+   379→      <Tabs
+   380→        value={activeTab}
+   381→        onValueChange={(v) => setActiveTab(v as "all" | BookmarkType)}
+   382→      >
+   383→        <TabsList className="h-auto flex-wrap">
+   384→          <TabsTrigger value="all" className="gap-1.5">
+   385→            <BookmarkIcon className="h-3.5 w-3.5" />
+   386→            All
+   387→            <Badge
+   388→              variant="secondary"
+   389→              className="ml-1 h-5 px-1.5 text-[10px] tabular-nums"
+   390→            >
+   391→              {counts.all}
+   392→            </Badge>
+   393→          </TabsTrigger>
+   394→          {(Object.keys(typeConfig) as BookmarkType[]).map((t) => {
+   395→            const cfg = typeConfig[t];
+   396→            return (
+   397→              <TabsTrigger key={t} value={t} className="gap-1.5">
+   398→                <cfg.icon className="h-3.5 w-3.5" />
+   399→                {cfg.label}
+   400→                <Badge
+   401→                  variant="secondary"
+   402→                  className="ml-1 h-5 px-1.5 text-[10px] tabular-nums"
+   403→                >
+   404→                  {counts[t]}
+   405→                </Badge>
+   406→              </TabsTrigger>
+   407→            );
+   408→          })}
+   409→        </TabsList>
+   410→      </Tabs>
+   411→
+   412→      {/* Loading state */}
+   413→      {loading ? (
+   414→        <Card className="glass-card">
+   415→          <CardContent className="py-20">
+   416→            <div className="flex flex-col items-center gap-3 text-muted-foreground">
+   417→              <Loader2 className="h-8 w-8 animate-spin text-primary" />
+   418→              <p className="text-sm">Loading your bookmarks…</p>
+   419→            </div>
+   420→          </CardContent>
+   421→        </Card>
+   422→      ) : filtered.length === 0 ? (
+   423→        // Empty state
+   424→        <Card className="border-dashed glass-card">
+   425→          <CardContent className="py-16 lg:py-20">
+   426→            <motion.div
+   427→              initial={{ opacity: 0, scale: 0.85 }}
+   428→              animate={{ opacity: 1, scale: 1 }}
+   429→              transition={{ duration: 0.4, ease: "easeOut" }}
+   430→              className="flex flex-col items-center text-center max-w-md mx-auto"
+   431→            >
+   432→              <motion.div
+   433→                animate={{ y: [-4, 4, -4] }}
+   434→                transition={{
+   435→                  duration: 3,
+   436→                  repeat: Infinity,
+   437→                  ease: "easeInOut",
+   438→                }}
+   439→                className="relative mb-5"
+   440→              >
+   441→                <div className="absolute inset-0 blur-2xl gradient-bg opacity-20 rounded-full" />
+   442→                <div className="relative h-20 w-20 rounded-3xl gradient-bg flex items-center justify-center shadow-lg">
+   443→                  <Bookmark className="h-10 w-10 text-white" />
+   444→                </div>
+   445→              </motion.div>
+   446→              <h3 className="text-lg lg:text-xl font-semibold mb-2">
+   447→                {bookmarks.length === 0
+   448→                  ? "No bookmarks yet"
+   449→                  : "No results found"}
+   450→              </h3>
+   451→              <p className="text-sm text-muted-foreground">
+   452→                {bookmarks.length === 0
+   453→                  ? "Save clauses, dictionary terms, cases, and legal notices from across LexAI to find them here in one place."
+   454→                  : "Try a different search or filter to find your saved items."}
+   455→              </p>
+   456→              {bookmarks.length === 0 && (
+   457→                <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+   458→                  {(
+   459→                    [
+   460→                      { type: "clause", label: "Save a clause" },
+   461→                      { type: "term", label: "Bookmark a term" },
+   462→                      { type: "case", label: "Save a case" },
+   463→                      { type: "notice", label: "Pin a notice" },
+   464→                    ] as { type: BookmarkType; label: string }[]
+   465→                  ).map((tip) => {
+   466→                    const cfg = typeConfig[tip.type];
+   467→                    return (
+   468→                      <Badge
+   469→                        key={tip.type}
+   470→                        variant="secondary"
+   471→                        className={`${cfg.badgeClass} border-0 gap-1.5 px-3 py-1`}
+   472→                      >
+   473→                        <cfg.icon className="h-3.5 w-3.5" />
+   474→                        {tip.label}
+   475→                      </Badge>
+   476→                    );
+   477→                  })}
+   478→                </div>
+   479→              )}
+   480→            </motion.div>
+   481→          </CardContent>
+   482→        </Card>
+   483→      ) : (
+   484→        // Bookmarks Grid
+   485→        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+   486→          <AnimatePresence mode="popLayout">
+   487→            {filtered.map((b, i) => {
+   488→              const cfg = typeConfig[b.type] || typeConfig.clause;
+   489→              return (
+   490→                <motion.div
+   491→                  key={b.id}
+   492→                  layout
+   493→                  initial={{ opacity: 0, scale: 0.95, y: 10 }}
+   494→                  animate={{ opacity: 1, scale: 1, y: 0 }}
+   495→                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
+   496→                  transition={{ duration: 0.25, delay: Math.min(i * 0.03, 0.3) }}
+   497→                  className="animate-scale-in"
+   498→                >
+   499→                  <Card className="card-hover card-glow h-full flex flex-col overflow-hidden">
+   500→                    <CardHeader className="pb-3">
+   501→                      <div className="flex items-start gap-3">
+   502→                        <div
+   503→                          className={`h-11 w-11 rounded-xl ${cfg.iconBg} flex items-center justify-center shrink-0`}
+   504→                        >
+   505→                          <cfg.icon className={`h-5 w-5 ${cfg.iconColor}`} />
+   506→                        </div>
+   507→                        <div className="flex-1 min-w-0 space-y-1">
+   508→                          <div className="flex items-center gap-2 flex-wrap">
+   509→                            <Badge
+   510→                              className={`${cfg.badgeClass} border-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5`}
+   511→                            >
+   512→                              {cfg.label}
+   513→                            </Badge>
+   514→                            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+   515→                              <Clock className="h-3 w-3" />
+   516→                              {formatRelativeTime(b.createdAt)}
+   517→                            </span>
+   518→                          </div>
+   519→                          <CardTitle
+   520→                            className="text-base font-semibold leading-snug line-clamp-2"
+   521→                            title={b.title}
+   522→                          >
+   523→                            {b.title}
+   524→                          </CardTitle>
+   525→                        </div>
+   526→                      </div>
+   527→                    </CardHeader>
+   528→                    <CardContent className="flex-1 flex flex-col gap-3 pt-0">
+   529→                      <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">
+   530→                        {b.content
+   531→                          ? truncate(b.content, 140)
+   532→                          : "No preview content available for this bookmark."}
+   533→                      </p>
+   534→                      <div className="mt-auto flex items-center justify-between gap-2 pt-2 border-t border-border/40">
+   535→                        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+   536→                          <Calendar className="h-3 w-3" />
+   537→                          {formatFullDate(b.createdAt)}
+   538→                        </span>
+   539→                        <div className="flex items-center gap-1">
+   540→                          <Button
+   541→                            size="sm"
+   542→                            variant="ghost"
+   543→                            onClick={() => openDetail(b)}
+   544→                            className="h-8 gap-1.5 text-primary hover:text-primary hover:bg-primary/10"
+   545→                          >
+   546→                            <Eye className="h-3.5 w-3.5" />
+   547→                            View
+   548→                          </Button>
+   549→                          <Button
+   550→                            size="sm"
+   551→                            variant="ghost"
+   552→                            onClick={() => handleDelete(b.id)}
+   553→                            disabled={deleteId === b.id}
+   554→                            className="h-8 gap-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-500/10"
+   555→                          >
+   556→                            {deleteId === b.id ? (
+   557→                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+   558→                            ) : (
+   559→                              <Trash2 className="h-3.5 w-3.5" />
+   560→                            )}
+   561→                            Delete
+   562→                          </Button>
+   563→                        </div>
+   564→                      </div>
+   565→                    </CardContent>
+   566→                  </Card>
+   567→                </motion.div>
+   568→              );
+   569→            })}
+   570→          </AnimatePresence>
+   571→        </div>
+   572→      )}
+   573→
+   574→      {/* Detail Dialog */}
+   575→      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+   576→        <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
+   577→          {selected && (
+   578→            <>
+   579→              <DialogHeader>
+   580→                <div className="flex items-start gap-3 pr-8">
+   581→                  {(() => {
+   582→                    const cfg = typeConfig[selected.type] || typeConfig.clause;
+   583→                    return (
+   584→                      <div
+   585→                        className={`h-12 w-12 rounded-xl ${cfg.iconBg} flex items-center justify-center shrink-0`}
+   586→                      >
+   587→                        <cfg.icon className={`h-6 w-6 ${cfg.iconColor}`} />
+   588→                      </div>
+   589→                    );
+   590→                  })()}
+   591→                  <div className="space-y-1.5 min-w-0">
+   592→                    <DialogTitle className="text-xl leading-tight">
+   593→                      {selected.title}
+   594→                    </DialogTitle>
+   595→                    <DialogDescription className="flex items-center gap-2 flex-wrap">
+   596→                      {(() => {
+   597→                        const cfg =
+   598→                          typeConfig[selected.type] || typeConfig.clause;
+   599→                        return (
+   600→                          <Badge
+   601→                            className={`${cfg.badgeClass} border-0 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5`}
+   602→                          >
+   603→                            {cfg.label}
+   604→                          </Badge>
+   605→                        );
+   606→                      })()}
+   607→                      <span className="inline-flex items-center gap-1 text-xs">
+   608→                        <Calendar className="h-3 w-3" />
+   609→                        {formatFullDate(selected.createdAt)}
+   610→                      </span>
+   611→                      <span className="inline-flex items-center gap-1 text-xs">
+   612→                        <Clock className="h-3 w-3" />
+   613→                        {formatRelativeTime(selected.createdAt)}
+   614→                      </span>
+   615→                    </DialogDescription>
+   616→                  </div>
+   617→                </div>
+   618→              </DialogHeader>
+   619→
+   620→              {/* Metadata chips */}
+   621→              {Object.keys(selected.meta || {}).length > 0 && (
+   622→                <div className="flex flex-wrap gap-1.5 px-1">
+   623→                  {Object.entries(selected.meta)
+   624→                    .filter(
+   625→                      ([k, v]) =>
+   626→                        k !== "type" &&
+   627→                        k !== "content" &&
+   628→                        v !== null &&
+   629→                        v !== undefined &&
+   630→                        v !== ""
+   631→                    )
+   632→                    .slice(0, 8)
+   633→                    .map(([k, v]) => (
+   634→                      <Badge
+   635→                        key={k}
+   636→                        variant="secondary"
+   637→                        className="text-[10px] gap-1 font-normal"
+   638→                      >
+   639→                        <span className="text-muted-foreground">{k}:</span>
+   640→                        <span className="font-medium truncate max-w-[120px]">
+   641→                          {String(v)}
+   642→                        </span>
+   643→                      </Badge>
+   644→                    ))}
+   645→                </div>
+   646→              )}
+   647→
+   648→              {/* Content */}
+   649→              <div className="flex-1 min-h-0">
+   650→                <div className="flex items-center gap-2 mb-2">
+   651→                  <div className="h-6 w-6 rounded-md bg-primary/10 flex items-center justify-center">
+   652→                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+   653→                  </div>
+   654→                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+   655→                    Saved Content
+   656→                  </h4>
+   657→                </div>
+   658→                {selected.content ? (
+   659→                  <ScrollArea className="max-h-[45vh] rounded-lg border border-border/60 bg-muted/30">
+   660→                    <div className="p-4 text-sm leading-relaxed whitespace-pre-wrap">
+   661→                      {selected.content}
+   662→                    </div>
+   663→                  </ScrollArea>
+   664→                ) : (
+   665→                  <div className="rounded-lg border border-dashed border-border/60 p-6 text-center text-sm text-muted-foreground">
+   666→                    No content was saved with this bookmark.
+   667→                  </div>
+   668→                )}
+   669→              </div>
+   670→
+   671→              <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/40">
+   672→                <span className="text-xs text-muted-foreground truncate">
+   673→                  ID: <span className="font-mono">{selected.id.slice(0, 12)}…</span>
+   674→                </span>
+   675→                <div className="flex items-center gap-2">
+   676→                  <Button
+   677→                    variant="outline"
+   678→                    size="sm"
+   679→                    onClick={() => setDetailOpen(false)}
+   680→                    className="h-9"
+   681→                  >
+   682→                    Close
+   683→                  </Button>
+   684→                  <Button
+   685→                    variant="outline"
+   686→                    size="sm"
+   687→                    onClick={() => handleDelete(selected.id)}
+   688→                    disabled={deleteId === selected.id}
+   689→                    className="h-9 gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-500/10 border-red-200/60"
+   690→                  >
+   691→                    {deleteId === selected.id ? (
+   692→                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+   693→                    ) : (
+   694→                      <Trash2 className="h-3.5 w-3.5" />
+   695→                    )}
+   696→                    Delete
+   697→                  </Button>
+   698→                </div>
+   699→              </div>
+   700→            </>
+   701→          )}
+   702→        </DialogContent>
+   703→      </Dialog>
+   704→    </div>
+   705→  );
+   706→}
+   707→

@@ -33,6 +33,8 @@ const SettingsView = dynamic(() => import("@/components/dashboard/views/settings
 const BillingView = dynamic(() => import("@/components/dashboard/views/billing").then(m => ({ default: m.BillingView })), { ssr: false });
 const ProfileView = dynamic(() => import("@/components/dashboard/views/profile").then(m => ({ default: m.ProfileView })), { ssr: false });
 const TeamView = dynamic(() => import("@/components/dashboard/views/team").then(m => ({ default: m.TeamView })), { ssr: false });
+const VersionsView = dynamic(() => import("@/components/dashboard/views/versions").then(m => ({ default: m.VersionsView })), { ssr: false });
+const HelpView = dynamic(() => import("@/components/dashboard/views/help").then(m => ({ default: m.HelpView })), { ssr: false });
 
 export function DashboardShell() {
   const [collapsed, setCollapsed] = useState(false);
@@ -73,6 +75,8 @@ export function DashboardShell() {
         return <HistoryView />;
       case "bookmarks":
         return <BookmarksView />;
+      case "versions":
+        return <VersionsView />;
       case "notifications":
         return <NotificationsView />;
       case "team":
@@ -81,6 +85,8 @@ export function DashboardShell() {
         return <SettingsView />;
       case "billing":
         return <BillingView />;
+      case "help":
+        return <HelpView />;
       case "profile":
         return <ProfileView />;
       default:
