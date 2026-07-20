@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useAppStore } from "@/lib/store";
-import { isClerkEnabled } from "@/lib/clerk-config";
+
 import { toast } from "sonner";
 
 export function AuthView() {
@@ -52,44 +52,14 @@ export function AuthView() {
     return { score, label: "Very Strong", color: "bg-emerald-600" };
   }, [password]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+  const handleSubmit = (e: React.FormEvent) => {
+  e.preventDefault();
 
-    try {
-      const endpoint =
-        authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
-      const body =
-        authMode === "signup"
-          ? { email, password, name, company }
-          : { email, password };
-
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Authentication failed");
-      }
-
-      toast.success(
-        authMode === "signup"
-          ? "Welcome to LexAI! Your account is ready."
-          : "Welcome back!"
-      );
-      setView("dashboard");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Authentication failed"
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  window.location.href =
+    authMode === "signup"
+      ? "/sign-up"
+      : "/sign-in";
+};
 
   const handleGoogleLogin = () => {
     window.location.href =
