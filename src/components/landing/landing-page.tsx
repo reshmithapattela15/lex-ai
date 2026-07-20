@@ -402,6 +402,31 @@ export function LandingPage() {
         {/* Hero Section */}
         <section className="relative overflow-hidden mesh-bg">
           <div className="absolute inset-0 grid-pattern opacity-[0.03]" />
+          {/* Animated background blobs */}
+          <motion.div
+            animate={{
+              x: [0, 30, 0],
+              y: [0, -30, 0],
+            }}
+            transition={{
+              duration: 20,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="absolute top-20 left-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
+          />
+          <motion.div
+            animate={{
+              x: [0, -40, 0],
+              y: [0, 40, 0],
+            }}
+            transition={{
+              duration: 25,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="absolute bottom-20 right-10 h-96 w-96 rounded-full bg-accent/10 blur-3xl"
+          />
           <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 lg:py-32 relative">
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               <motion.div

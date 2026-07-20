@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "next-themes";
 import { useMounted } from "@/hooks/use-mounted";
@@ -216,6 +216,31 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
   const mounted = useMounted();
   const { setDashboardView, setView } = useAppStore();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [userInfo, setUserInfo] = useState<any>(null);
+
+  const loadNotifications = async () => {
+    try {
+      const res = await fetch("/api/notifications");
+      const data = await res.json();
+      setNotifications(data.notifications || []);
+    } catch {}
+  };
+
+  const loadUserInfo = async () => {
+    try {
+      const res = await fetch("/api/auth/me");
+      const data = await res.json();
+      if (data.user) {
+        setUserInfo(data.user);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    loadNotifications();
+    loadUserInfo();
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -227,11 +252,34 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
     }
   };
 
-  const notifications = [
-    { title: "Document analyzed", message: "NDA_Agreement.pdf review complete", time: "2m ago", type: "review" },
-    { title: "Risk detected", message: "High severity risk in Service Agreement", time: "1h ago", type: "risk" },
-    { title: "Contract uploaded", message: "Employment_Contract.docx added", time: "3h ago", type: "upload" },
-  ];
+  const markAllRead = async () => {
+    try {
+      await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: "all", read: true }),
+      });
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      toast.success("All notifications marked as read");
+    } catch {
+      toast.error("Failed to mark notifications as read");
+    }
+  };
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const formatTime = (date: string) => {
+    const diff = Date.now() - new Date(date).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return `${days}d ago`;
+  };
+
+  const userInitial = userInfo?.name?.charAt(0) || userInfo?.email?.charAt(0) || "U";
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/40 glass px-4 lg:px-6">
@@ -278,54 +326,70 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" className="relative rounded-lg">
             <Bell className="h-4 w-4" />
-            <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500" />
+            {unreadCount > 0 && (
+              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+            )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-80">
+        <DropdownMenuContent align="end" className="w-80 max-h-[400px] overflow-hidden">
           <DropdownMenuLabel className="flex items-center justify-between">
             <span>Notifications</span>
-            <Badge variant="secondary" className="text-xs">
-              3 new
-            </Badge>
+            {unreadCount > 0 && (
+              <Badge className="gradient-bg text-white text-xs">
+                {unreadCount} new
+              </Badge>
+            )}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {notifications.map((notif, i) => (
-            <DropdownMenuItem
-              key={i}
-              className="flex flex-col items-start py-3 cursor-pointer"
-            >
-              <div className="flex items-center gap-2 w-full">
-                <div
-                  className={`h-2 w-2 rounded-full ${
-                    notif.type === "risk"
-                      ? "bg-red-500"
-                      : notif.type === "review"
-                      ? "bg-emerald-500"
-                      : "bg-amber-500"
-                  }`}
-                />
-                <span className="text-sm font-medium flex-1">
-                  {notif.title}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {notif.time}
-                </span>
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 pl-4">
-                {notif.message}
-              </p>
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="justify-center text-sm text-primary cursor-pointer"
-            onClick={() => {
-              setNotifOpen(false);
-              toast.success("All notifications marked as read");
-            }}
-          >
-            Mark all as read
-          </DropdownMenuItem>
+          {notifications.length === 0 ? (
+            <div className="py-8 text-center">
+              <Bell className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
+              <p className="text-xs text-muted-foreground">No notifications yet</p>
+            </div>
+          ) : (
+            <div className="max-h-64 overflow-y-auto scrollbar-thin">
+              {notifications.slice(0, 8).map((notif) => (
+                <DropdownMenuItem
+                  key={notif.id}
+                  className="flex flex-col items-start py-3 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 w-full">
+                    <div
+                      className={`h-2 w-2 rounded-full shrink-0 ${
+                        notif.type === "risk"
+                          ? "bg-red-500"
+                          : notif.type === "review"
+                          ? "bg-emerald-500"
+                          : notif.type === "comparison"
+                          ? "bg-amber-500"
+                          : "bg-primary"
+                      }`}
+                    />
+                    <span className={`text-sm flex-1 truncate ${!notif.read ? "font-semibold" : ""}`}>
+                      {notif.title}
+                    </span>
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {formatTime(notif.createdAt)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 pl-4 line-clamp-2">
+                    {notif.message}
+                  </p>
+                </DropdownMenuItem>
+              ))}
+            </div>
+          )}
+          {notifications.length > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="justify-center text-sm text-primary cursor-pointer"
+                onClick={markAllRead}
+              >
+                Mark all as read
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -334,8 +398,8 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="relative h-9 w-9 rounded-full">
             <Avatar className="h-9 w-9">
-              <AvatarFallback className="gradient-bg text-white text-sm">
-                LA
+              <AvatarFallback className="gradient-bg text-white text-sm font-semibold">
+                {userInitial.toUpperCase()}
               </AvatarFallback>
             </Avatar>
           </Button>
@@ -343,9 +407,9 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuLabel>
             <div className="flex flex-col">
-              <span className="text-sm font-medium">LexAI User</span>
+              <span className="text-sm font-medium">{userInfo?.name || "User"}</span>
               <span className="text-xs text-muted-foreground font-normal">
-                lawyer@lexai.com
+                {userInfo?.email || "user@lexai.com"}
               </span>
             </div>
           </DropdownMenuLabel>

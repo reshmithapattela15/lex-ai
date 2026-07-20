@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import ReactMarkdown from "react-markdown";
 import {
   FileSignature,
   Loader2,
@@ -241,7 +242,23 @@ export function NoticesView() {
               {activeNotice ? (
                 <div className="space-y-3">
                   <ScrollArea className="h-[500px] rounded-lg border p-4 bg-muted/30">
-                    <pre className="text-sm whitespace-pre-wrap font-sans">{activeNotice.content}</pre>
+                    <div className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed">
+                      <ReactMarkdown
+                        components={{
+                          p: ({ children }) => <p className="mb-3 leading-relaxed">{children}</p>,
+                          strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+                          h1: ({ children }) => <h1 className="text-lg font-bold mb-3 mt-4">{children}</h1>,
+                          h2: ({ children }) => <h2 className="text-base font-bold mb-2 mt-3">{children}</h2>,
+                          h3: ({ children }) => <h3 className="text-sm font-bold mb-2 mt-3">{children}</h3>,
+                          ul: ({ children }) => <ul className="list-disc pl-5 mb-3 space-y-1">{children}</ul>,
+                          ol: ({ children }) => <ol className="list-decimal pl-5 mb-3 space-y-1">{children}</ol>,
+                          li: ({ children }) => <li className="text-sm">{children}</li>,
+                          hr: () => <hr className="my-4 border-border" />,
+                        }}
+                      >
+                        {activeNotice.content}
+                      </ReactMarkdown>
+                    </div>
                   </ScrollArea>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => copyToClipboard(activeNotice.content)} className="flex-1">

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import ReactMarkdown from "react-markdown";
 import {
   MessageSquare,
   Send,
@@ -12,6 +13,9 @@ import {
   Trash2,
   Bot,
   User as UserIcon,
+  Mic,
+  MicOff,
+  Volume2,
 } from "lucide-react";
 import {
   Card,
@@ -58,7 +62,12 @@ export function ChatView() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<string>("");
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
     loadDocuments();
@@ -159,6 +168,83 @@ export function ChatView() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+        stream.getTracks().forEach((track) => track.stop());
+        await transcribeAudio(audioBlob);
+      };
+
+      mediaRecorder.start();
+      setRecording(true);
+      toast.info("Recording... Click again to stop");
+    } catch (error) {
+      toast.error("Microphone access denied");
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && recording) {
+      mediaRecorderRef.current.stop();
+      setRecording(false);
+    }
+  };
+
+  const transcribeAudio = async (audioBlob: Blob) => {
+    setTranscribing(true);
+    try {
+      const formData = new FormData();
+      formData.append("audio", audioBlob, "recording.webm");
+
+      const res = await fetch("/api/asr", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      if (data.text) {
+        setInput(data.text);
+        toast.success("Transcribed! Review and send.");
+      } else {
+        toast.error("No speech detected");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Transcription failed");
+    } finally {
+      setTranscribing(false);
+    }
+  };
+
+  const speakText = (text: string, messageId: string) => {
+    if (speakingId === messageId) {
+      window.speechSynthesis.cancel();
+      setSpeakingId(null);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1;
+    utterance.pitch = 1;
+    utterance.onend = () => setSpeakingId(null);
+    utterance.onerror = () => setSpeakingId(null);
+    setSpeakingId(messageId);
+    window.speechSynthesis.speak(utterance);
   };
 
   return (
@@ -288,7 +374,34 @@ export function ChatView() {
                           : "bg-muted"
                       }`}
                     >
-                      <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                      {msg.role === "assistant" ? (
+                        <div className="w-full">
+                          <div className="prose prose-sm dark:prose-invert max-w-none">
+                            <ReactMarkdown
+                              components={{
+                                p: ({ children }) => <p className="mb-2 leading-relaxed text-sm">{children}</p>,
+                                strong: ({ children }) => <strong className="font-bold">{children}</strong>,
+                                ul: ({ children }) => <ul className="list-disc pl-4 mb-2 space-y-1 text-sm">{children}</ul>,
+                                ol: ({ children }) => <ol className="list-decimal pl-4 mb-2 space-y-1 text-sm">{children}</ol>,
+                                li: ({ children }) => <li className="text-sm">{children}</li>,
+                                code: ({ children }) => <code className="px-1 py-0.5 rounded bg-background/50 text-xs">{children}</code>,
+                                pre: ({ children }) => <pre className="p-2 rounded-lg bg-background/50 overflow-x-auto text-xs mb-2">{children}</pre>,
+                              }}
+                            >
+                              {msg.content}
+                            </ReactMarkdown>
+                          </div>
+                          <button
+                            onClick={() => speakText(msg.content, msg.id)}
+                            className="mt-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                          >
+                            <Volume2 className={`h-3 w-3 ${speakingId === msg.id ? "text-primary animate-pulse" : ""}`} />
+                            {speakingId === msg.id ? "Stop" : "Listen"}
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                      )}
                     </div>
                   </motion.div>
                 ))}
@@ -339,6 +452,26 @@ export function ChatView() {
                 rows={1}
               />
             </div>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={recording ? stopRecording : startRecording}
+              disabled={transcribing}
+              className={`h-11 w-11 shrink-0 ${
+                recording
+                  ? "bg-red-500 text-white hover:bg-red-600 border-red-500 animate-pulse"
+                  : ""
+              }`}
+              title={recording ? "Stop recording" : "Voice input"}
+            >
+              {transcribing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : recording ? (
+                <MicOff className="h-4 w-4" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
+            </Button>
             <Button
               onClick={() => sendMessage()}
               disabled={loading || !input.trim()}

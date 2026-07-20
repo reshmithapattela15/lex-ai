@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import ReactMarkdown from "react-markdown";
 import {
   FileText,
   Brain,
@@ -19,6 +20,9 @@ import {
   FileX,
   Download,
   Printer,
+  Eye,
+  Search as SearchIcon,
+  Copy,
 } from "lucide-react";
 import {
   Card,
@@ -379,7 +383,7 @@ export function ReviewView() {
 
           {/* Tabs */}
           <Tabs defaultValue="clauses" className="space-y-4">
-            <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto">
+            <TabsList className="grid w-full grid-cols-3 md:grid-cols-6 h-auto">
               <TabsTrigger value="clauses" className="gap-1">
                 <Brain className="h-3.5 w-3.5" />
                 Clauses
@@ -399,6 +403,10 @@ export function ReviewView() {
               <TabsTrigger value="clauses-gen" className="gap-1">
                 <FileSignature className="h-3.5 w-3.5" />
                 Suggest
+              </TabsTrigger>
+              <TabsTrigger value="document" className="gap-1">
+                <Eye className="h-3.5 w-3.5" />
+                Document
               </TabsTrigger>
             </TabsList>
 
@@ -679,11 +687,75 @@ export function ReviewView() {
                   </CardHeader>
                   <CardContent>
                     <ScrollArea className="h-80 rounded-lg border p-4">
-                      <pre className="text-sm whitespace-pre-wrap font-sans">{generatedClause}</pre>
+                      <div className="prose prose-sm dark:prose-invert max-w-none">
+                        <ReactMarkdown
+                          components={{
+                            p: ({ children }) => <p className="mb-3 leading-relaxed text-sm">{children}</p>,
+                            strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+                            h1: ({ children }) => <h1 className="text-base font-bold mb-2 mt-3">{children}</h1>,
+                            h2: ({ children }) => <h2 className="text-sm font-bold mb-2 mt-3">{children}</h2>,
+                            h3: ({ children }) => <h3 className="text-sm font-bold mb-1 mt-2">{children}</h3>,
+                            ul: ({ children }) => <ul className="list-disc pl-5 mb-3 space-y-1 text-sm">{children}</ul>,
+                            ol: ({ children }) => <ol className="list-decimal pl-5 mb-3 space-y-1 text-sm">{children}</ol>,
+                            li: ({ children }) => <li className="text-sm">{children}</li>,
+                          }}
+                        >
+                          {generatedClause}
+                        </ReactMarkdown>
+                      </div>
                     </ScrollArea>
                   </CardContent>
                 </Card>
               )}
+            </TabsContent>
+
+            {/* Document Tab */}
+            <TabsContent value="document" className="space-y-4">
+              <div>
+                <h3 className="font-semibold flex items-center gap-2">
+                  <Eye className="h-5 w-5 text-primary" />
+                  Original Document
+                </h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  View the full content of the uploaded document
+                </p>
+              </div>
+
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <FileText className="h-4 w-4 text-primary" />
+                        {selectedDoc.fileName}
+                      </CardTitle>
+                      <CardDescription className="flex items-center gap-3 mt-1">
+                        <span>{selectedDoc.fileType.toUpperCase()}</span>
+                        <span>·</span>
+                        <span>{selectedDoc.content.length} characters</span>
+                      </CardDescription>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard.writeText(selectedDoc.content);
+                        toast.success("Document copied to clipboard");
+                      }}
+                    >
+                      <Copy className="h-3.5 w-3.5 mr-1" />
+                      Copy
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="h-[500px] rounded-lg border p-6 bg-muted/30">
+                    <pre className="text-sm whitespace-pre-wrap font-sans leading-relaxed">
+                      {selectedDoc.content || "No content available for this document."}
+                    </pre>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
             </TabsContent>
           </Tabs>
         </>
