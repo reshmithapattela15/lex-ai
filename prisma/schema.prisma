@@ -1,0 +1,203 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  password      String?
+  avatar        String?
+  role          String   @default("lawyer") // admin, lawyer, client
+  company       String?
+  plan          String   @default("free") // free, pro, enterprise
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  documents     Document[]
+  chats         Chat[]
+  cases         CaseLaw[]
+  notices       LegalNotice[]
+  comparisons   Comparison[]
+  notifications Notification[]
+  history       HistoryItem[]
+  settings      Settings?
+}
+
+model Document {
+  id            String   @id @default(cuid())
+  userId        String
+  title         String
+  fileName      String
+  fileType      String   // pdf, docx, txt
+  fileSize      Int
+  content       String   @default("")
+  status        String   @default("uploaded") // uploaded, processing, analyzed
+  // Extracted metadata
+  docType       String?
+  parties       String?
+  effectiveDate String?
+  expiryDate    String?
+  jurisdiction  String?
+  paymentTerms  String?
+  summary       String?
+  riskScore     String?  // low, medium, high, critical
+  riskCount     Int      @default(0)
+  // relations
+  clauses       Clause[]
+  risks         Risk[]
+  timeline      TimelineEvent[]
+  tags          String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Clause {
+  id          String   @id @default(cuid())
+  documentId  String
+  title       String
+  originalText String
+  explanation String
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+model Risk {
+  id          String   @id @default(cuid())
+  documentId  String
+  type        String   // missing_signature, unclear_payment, unlimited_liability, etc.
+  severity    String   // low, medium, high, critical
+  text        String
+  suggestion  String
+  createdAt   DateTime @default(now())
+
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+model TimelineEvent {
+  id          String   @id @default(cuid())
+  documentId  String
+  title       String
+  date        String
+  description String
+  order       Int      @default(0)
+
+  document    Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+model Chat {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  documentId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  messages    Message[]
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  chatId      String
+  role        String   // user, assistant
+  content     String
+  createdAt   DateTime @default(now())
+
+  chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+}
+
+model CaseLaw {
+  id          String   @id @default(cuid())
+  userId      String?
+  title       String
+  court       String
+  summary     String
+  judgement   String
+  citation    String
+  category    String   // contract_breach, employment, ip, property, corporate, tax, labour, civil
+  date        String?
+  relatedCases String  @default("")
+  createdAt   DateTime @default(now())
+
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model LegalNotice {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // payment_recovery, employment, property, consumer_complaint, legal_warning, breach_of_contract
+  senderName  String
+  recipientName String
+  recipientAddress String
+  date        String
+  subject     String
+  issue       String
+  content     String
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Comparison {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  docAId      String
+  docBId      String
+  summary     String
+  differences String   @default("") // JSON
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // upload, review, risk, comparison, system
+  title       String
+  message     String
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model HistoryItem {
+  id          String   @id @default(cuid())
+  userId      String
+  action      String   // upload, chat, risk_report, notice, comparison, download
+  title       String
+  meta        String   @default("") // JSON
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Settings {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  theme       String   @default("light")
+  language    String   @default("en")
+  notificationsEnabled Boolean @default(true)
+  emailAlerts Boolean  @default(true)
+  expiryAlerts Boolean @default(true)
+  apiKeys     String   @default("") // JSON
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

@@ -1,0 +1,379 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useTheme } from "next-themes";
+import { useMounted } from "@/hooks/use-mounted";
+import {
+  Scale,
+  LayoutDashboard,
+  Upload,
+  MessageSquare,
+  FileText,
+  ShieldAlert,
+  GitCompare,
+  Search,
+  FileSignature,
+  History,
+  Settings,
+  User,
+  Bell,
+  Menu,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Command,
+  TrendingUp,
+  Moon,
+  Sun,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { useAppStore, type DashboardView } from "@/lib/store";
+import { toast } from "sonner";
+
+interface NavItem {
+  id: DashboardView;
+  label: string;
+  icon: typeof Scale;
+  badge?: string;
+}
+
+const navSections: { title: string; items: NavItem[] }[] = [
+  {
+    title: "Main",
+    items: [
+      { id: "overview", label: "Dashboard", icon: LayoutDashboard },
+      { id: "upload", label: "Upload Documents", icon: Upload },
+      { id: "chat", label: "AI Chat", icon: MessageSquare },
+      { id: "review", label: "Contract Review", icon: FileText },
+      { id: "risk", label: "Risk Detection", icon: ShieldAlert },
+      { id: "compare", label: "Compare Contracts", icon: GitCompare },
+    ],
+  },
+  {
+    title: "Legal Tools",
+    items: [
+      { id: "cases", label: "Case Law Search", icon: Search },
+      { id: "notices", label: "Legal Notices", icon: FileSignature },
+      { id: "insights", label: "AI Insights", icon: TrendingUp },
+      { id: "history", label: "History", icon: History },
+    ],
+  },
+  {
+    title: "Account",
+    items: [
+      { id: "settings", label: "Settings", icon: Settings },
+      { id: "profile", label: "Profile", icon: User },
+    ],
+  },
+];
+
+interface SidebarProps {
+  collapsed: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+}
+
+export function DashboardSidebar({ collapsed, onToggle, onNavigate }: SidebarProps) {
+  const { dashboardView, setDashboardView } = useAppStore();
+  const [unreadNotifs, setUnreadNotifs] = useState(3);
+
+  return (
+    <div
+      className={`flex h-full flex-col border-r border-border/40 bg-sidebar transition-all duration-300 ${
+        collapsed ? "w-[72px]" : "w-64"
+      }`}
+    >
+      {/* Logo */}
+      <div className="flex h-16 items-center justify-between px-4 border-b border-border/40 shrink-0">
+        <div className="flex items-center gap-2 overflow-hidden">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl gradient-bg shadow-lg shrink-0">
+            <Scale className="h-5 w-5 text-white" />
+          </div>
+          {!collapsed && (
+            <span className="text-lg font-bold tracking-tight whitespace-nowrap">
+              Lex<span className="text-primary">AI</span>
+            </span>
+          )}
+        </div>
+        {!collapsed && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggle}
+            className="h-7 w-7 rounded-lg hidden lg:flex"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-6">
+        {navSections.map((section) => (
+          <div key={section.title} className="space-y-1">
+            {!collapsed && (
+              <h3 className="px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                {section.title}
+              </h3>
+            )}
+            {section.items.map((item) => {
+              const isActive = dashboardView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setDashboardView(item.id);
+                    onNavigate();
+                  }}
+                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                    isActive
+                      ? "gradient-bg text-white shadow-md"
+                      : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                  } ${collapsed ? "justify-center" : ""}`}
+                  title={collapsed ? item.label : undefined}
+                >
+                  <item.icon className="h-4 w-4 shrink-0" />
+                  {!collapsed && <span className="flex-1 text-left">{item.label}</span>}
+                  {!collapsed && item.badge && (
+                    <Badge variant="secondary" className="text-xs">
+                      {item.badge}
+                    </Badge>
+                  )}
+                  {collapsed && (
+                    <div className="absolute left-full ml-2 px-2 py-1 bg-popover border border-border rounded-md text-xs opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50 shadow-lg">
+                      {item.label}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {/* Upgrade card */}
+      {!collapsed && (
+        <div className="p-3">
+          <div className="relative overflow-hidden rounded-xl gradient-bg p-4 text-white">
+            <div className="absolute inset-0 grid-pattern opacity-10" />
+            <div className="relative">
+              <p className="text-sm font-semibold">Upgrade to Pro</p>
+              <p className="text-xs text-white/80 mt-1">
+                Unlock unlimited documents & advanced AI features
+              </p>
+              <Button
+                size="sm"
+                className="mt-3 w-full bg-white text-primary hover:bg-white/90"
+                onClick={() => toast.info("Upgrade flow would open here.")}
+              >
+                Upgrade Now
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Expand button when collapsed */}
+      {collapsed && (
+        <div className="p-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggle}
+            className="w-full hidden lg:flex"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface TopBarProps {
+  onMenuClick: () => void;
+}
+
+export function DashboardTopBar({ onMenuClick }: TopBarProps) {
+  const { theme, setTheme } = useTheme();
+  const mounted = useMounted();
+  const { setDashboardView, setView } = useAppStore();
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      toast.success("Logged out successfully");
+      setView("landing");
+    } catch {
+      toast.error("Logout failed");
+    }
+  };
+
+  const notifications = [
+    { title: "Document analyzed", message: "NDA_Agreement.pdf review complete", time: "2m ago", type: "review" },
+    { title: "Risk detected", message: "High severity risk in Service Agreement", time: "1h ago", type: "risk" },
+    { title: "Contract uploaded", message: "Employment_Contract.docx added", time: "3h ago", type: "upload" },
+  ];
+
+  return (
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/40 glass px-4 lg:px-6">
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onMenuClick}
+        className="lg:hidden"
+      >
+        <Menu className="h-5 w-5" />
+      </Button>
+
+      {/* Search */}
+      <Button
+        variant="outline"
+        onClick={() => useAppStore.getState().setCommandOpen(true)}
+        className="w-full max-w-md justify-start text-muted-foreground h-9"
+      >
+        <Search className="h-4 w-4 mr-2" />
+        <span className="flex-1 text-left">Search documents, cases, chats...</span>
+        <kbd className="hidden sm:inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
+          <Command className="h-3 w-3" />K
+        </kbd>
+      </Button>
+
+      <div className="flex-1" />
+
+      {/* Theme toggle */}
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        className="rounded-lg"
+      >
+        {mounted && theme === "dark" ? (
+          <Sun className="h-4 w-4" />
+        ) : (
+          <Moon className="h-4 w-4" />
+        )}
+      </Button>
+
+      {/* Notifications */}
+      <DropdownMenu open={notifOpen} onOpenChange={setNotifOpen}>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="relative rounded-lg">
+            <Bell className="h-4 w-4" />
+            <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-80">
+          <DropdownMenuLabel className="flex items-center justify-between">
+            <span>Notifications</span>
+            <Badge variant="secondary" className="text-xs">
+              3 new
+            </Badge>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {notifications.map((notif, i) => (
+            <DropdownMenuItem
+              key={i}
+              className="flex flex-col items-start py-3 cursor-pointer"
+            >
+              <div className="flex items-center gap-2 w-full">
+                <div
+                  className={`h-2 w-2 rounded-full ${
+                    notif.type === "risk"
+                      ? "bg-red-500"
+                      : notif.type === "review"
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                  }`}
+                />
+                <span className="text-sm font-medium flex-1">
+                  {notif.title}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {notif.time}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1 pl-4">
+                {notif.message}
+              </p>
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="justify-center text-sm text-primary cursor-pointer"
+            onClick={() => {
+              setNotifOpen(false);
+              toast.success("All notifications marked as read");
+            }}
+          >
+            Mark all as read
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {/* Profile */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+            <Avatar className="h-9 w-9">
+              <AvatarFallback className="gradient-bg text-white text-sm">
+                LA
+              </AvatarFallback>
+            </Avatar>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuLabel>
+            <div className="flex flex-col">
+              <span className="text-sm font-medium">LexAI User</span>
+              <span className="text-xs text-muted-foreground font-normal">
+                lawyer@lexai.com
+              </span>
+            </div>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => setDashboardView("profile")}
+            className="cursor-pointer"
+          >
+            <User className="h-4 w-4 mr-2" />
+            Profile
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => setDashboardView("settings")}
+            className="cursor-pointer"
+          >
+            <Settings className="h-4 w-4 mr-2" />
+            Settings
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={handleLogout}
+            className="cursor-pointer text-red-600 focus:text-red-600"
+          >
+            <LogOut className="h-4 w-4 mr-2" />
+            Log out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+  );
+}
