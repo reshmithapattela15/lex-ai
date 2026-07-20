@@ -92,13 +92,8 @@ export function AuthView() {
   };
 
   const handleGoogleLogin = () => {
-    if (isClerkEnabled) {
-      // Delegate to Clerk's hosted sign-in, which handles Google OAuth.
-      const path = authMode === "signup" ? "/sign-up" : "/sign-in";
-      window.location.href = `${path}?redirect_url=${encodeURIComponent("/")}`;
-      return;
-    }
-    toast.info("Google login would be configured with Clerk in production.");
+    window.location.href =
+    authMode === "signup" ? "/sign-up" : "/sign-in";
   };
 
   const featureHighlights = [
