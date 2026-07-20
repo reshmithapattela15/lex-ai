@@ -14,6 +14,8 @@ import {
   XCircle,
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
   Card,
@@ -40,6 +42,7 @@ import {
   YAxis,
   Tooltip,
   CartesianGrid,
+  Cell,
 } from "recharts";
 import { useAppStore } from "@/lib/store";
 import { toast } from "sonner";
@@ -53,11 +56,23 @@ interface Risk {
 }
 
 const severityConfig = {
-  critical: { color: "bg-red-900/10 text-red-800 border-red-900/30", icon: XCircle, label: "Critical" },
-  high: { color: "bg-red-500/10 text-red-600 border-red-500/20", icon: AlertTriangle, label: "High" },
-  medium: { color: "bg-amber-500/10 text-amber-600 border-amber-500/20", icon: AlertCircle, label: "Medium" },
-  low: { color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20", icon: CheckCircle2, label: "Low" },
+  critical: { color: "bg-red-900/10 text-red-800 border-red-900/30", icon: XCircle, label: "Critical", barColor: "#991b1b" },
+  high: { color: "bg-red-500/10 text-red-600 border-red-500/20", icon: AlertTriangle, label: "High", barColor: "#dc2626" },
+  medium: { color: "bg-amber-500/10 text-amber-600 border-amber-500/20", icon: AlertCircle, label: "Medium", barColor: "#d97706" },
+  low: { color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20", icon: CheckCircle2, label: "Low", barColor: "#10b981" },
 };
+
+function getScoreValue(score: string): number {
+  const map: Record<string, number> = { critical: 95, high: 75, medium: 50, low: 25 };
+  return map[score] || 50;
+}
+
+function getScoreColor(score: string): string {
+  if (score === "critical") return "#991b1b";
+  if (score === "high") return "#dc2626";
+  if (score === "medium") return "#d97706";
+  return "#10b981";
+}
 
 export function RiskView() {
   const { selectedDocumentId, setDashboardView } = useAppStore();
@@ -67,6 +82,7 @@ export function RiskView() {
   const [score, setScore] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
+  const [expandedRisks, setExpandedRisks] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     loadDocuments();
@@ -124,10 +140,22 @@ export function RiskView() {
     }
   };
 
+  const toggleRisk = (id: string) => {
+    setExpandedRisks((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const severityData = ["critical", "high", "medium", "low"].map((sev) => ({
     name: sev.charAt(0).toUpperCase() + sev.slice(1),
     count: risks.filter((r) => r.severity === sev).length,
+    fill: (severityConfig as any)[sev]?.barColor || "#8b4513",
   }));
+
+  const scoreValue = getScoreValue(score);
 
   if (loading) {
     return (
@@ -161,7 +189,7 @@ export function RiskView() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">Risk Detection</h1>
+          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">Risk Detection</h1>
           <p className="text-muted-foreground mt-1">
             AI-powered identification of legal risks in your contracts
           </p>
@@ -204,7 +232,7 @@ export function RiskView() {
                 <ShieldAlert className="h-12 w-12 text-muted-foreground/40 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold mb-2">Ready to scan</h3>
                 <p className="text-muted-foreground mb-4">
-                  Click "Detect Risks" to scan this document for legal risks.
+                  Click &quot;Detect Risks&quot; to scan this document for legal risks.
                 </p>
                 <div className="grid sm:grid-cols-2 gap-2 max-w-md mx-auto mt-6">
                   {["Missing signatures", "Unclear payment terms", "Unlimited liability", "Termination risks", "Hidden obligations", "Confidentiality issues", "Auto-renewal risks"].map((type) => (
@@ -222,7 +250,7 @@ export function RiskView() {
         <>
           {/* Risk Score Overview */}
           <div className="grid md:grid-cols-3 gap-4">
-            <Card className="md:col-span-2">
+            <Card className="md:col-span-2 card-hover">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <ShieldAlert className="h-5 w-5 text-primary" />
@@ -232,11 +260,28 @@ export function RiskView() {
               </CardHeader>
               <CardContent>
                 <div className="flex items-center gap-6">
-                  <div className="relative">
-                    <div className="flex h-24 w-24 items-center justify-center rounded-full border-8 border-primary/20">
+                  {/* Animated circular risk gauge */}
+                  <div className="relative flex-shrink-0">
+                    <svg className="h-28 w-28 -rotate-90" viewBox="0 0 120 120">
+                      <circle cx="60" cy="60" r="50" fill="none" stroke="var(--muted)" strokeWidth="10" />
+                      <motion.circle
+                        cx="60"
+                        cy="60"
+                        r="50"
+                        fill="none"
+                        stroke={getScoreColor(score)}
+                        strokeWidth="10"
+                        strokeLinecap="round"
+                        strokeDasharray={`${2 * Math.PI * 50}`}
+                        initial={{ strokeDashoffset: 2 * Math.PI * 50 }}
+                        animate={{ strokeDashoffset: 2 * Math.PI * 50 * (1 - scoreValue / 100) }}
+                        transition={{ duration: 1.5, ease: "easeOut" }}
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex items-center justify-center">
                       <div className="text-center">
-                        <div className="text-2xl font-bold">{risks.length}</div>
-                        <div className="text-xs text-muted-foreground">risks</div>
+                        <div className="text-2xl font-bold">{scoreValue}</div>
+                        <div className="text-[10px] text-muted-foreground uppercase tracking-wider">score</div>
                       </div>
                     </div>
                   </div>
@@ -258,12 +303,23 @@ export function RiskView() {
                     <p className="text-sm text-muted-foreground mt-2">
                       {risks.filter((r) => r.severity === "critical" || r.severity === "high").length} high-priority items need attention
                     </p>
+                    <div className="mt-3 flex gap-3">
+                      {Object.entries(severityConfig).map(([key, config]) => {
+                        const count = risks.filter((r) => r.severity === key).length;
+                        return count > 0 ? (
+                          <div key={key} className="flex items-center gap-1.5 text-xs">
+                            <div className={`h-2 w-2 rounded-full ${config.color.split(" ")[0]}`} />
+                            <span className="text-muted-foreground">{count} {config.label}</span>
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="card-hover glass-card">
               <CardHeader>
                 <CardTitle className="text-base">By Severity</CardTitle>
               </CardHeader>
@@ -281,7 +337,11 @@ export function RiskView() {
                         fontSize: "12px",
                       }}
                     />
-                    <Bar dataKey="count" fill="#8b4513" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                      {severityData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.fill} />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -289,7 +349,7 @@ export function RiskView() {
           </div>
 
           {/* Risk Report */}
-          <Card>
+          <Card className="card-hover">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
@@ -307,41 +367,65 @@ export function RiskView() {
                 <AnimatePresence>
                   {risks.map((risk, i) => {
                     const config = severityConfig[risk.severity as keyof typeof severityConfig] || severityConfig.low;
+                    const isExpanded = expandedRisks.has(risk.id);
                     return (
                       <motion.div
                         key={risk.id}
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.05 }}
-                        className={`p-4 rounded-xl border ${config.color}`}
+                        className={`rounded-xl border overflow-hidden card-hover card-glow ${config.color}`}
                       >
-                        <div className="flex items-start gap-3">
+                        <div
+                          className="p-4 cursor-pointer flex items-start gap-3"
+                          onClick={() => toggleRisk(risk.id)}
+                        >
+                          {/* Left severity color bar */}
                           <div className={`flex h-8 w-8 items-center justify-center rounded-lg shrink-0 ${config.color}`}>
                             <config.icon className="h-4 w-4" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-2 flex-wrap">
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
                               <Badge variant="outline" className={config.color}>
                                 {config.label}
                               </Badge>
                               <span className="text-sm font-medium">{risk.type}</span>
                             </div>
-                            <div className="space-y-2">
-                              <div className="p-2 rounded-lg bg-background/50">
-                                <p className="text-xs font-semibold text-muted-foreground mb-1">
-                                  RISKY TEXT
-                                </p>
-                                <p className="text-sm italic">&ldquo;{risk.text}&rdquo;</p>
-                              </div>
-                              <div className="p-2 rounded-lg bg-background/50">
-                                <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1">
-                                  RECOMMENDATION
-                                </p>
-                                <p className="text-sm">{risk.suggestion}</p>
-                              </div>
-                            </div>
+                            <p className="text-sm text-muted-foreground line-clamp-1">
+                              &ldquo;{risk.text}&rdquo;
+                            </p>
+                          </div>
+                          <div className="shrink-0 text-muted-foreground">
+                            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                           </div>
                         </div>
+                        {/* Expandable details */}
+                        <AnimatePresence>
+                          {isExpanded && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: "auto", opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="px-4 pb-4 space-y-2 ml-11">
+                                <div className="p-3 rounded-lg bg-background/50">
+                                  <p className="text-xs font-semibold text-muted-foreground mb-1">
+                                    RISKY TEXT
+                                  </p>
+                                  <p className="text-sm italic">&ldquo;{risk.text}&rdquo;</p>
+                                </div>
+                                <div className="p-3 rounded-lg bg-background/50">
+                                  <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1">
+                                    RECOMMENDATION
+                                  </p>
+                                  <p className="text-sm">{risk.suggestion}</p>
+                                </div>
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </motion.div>
                     );
                   })}

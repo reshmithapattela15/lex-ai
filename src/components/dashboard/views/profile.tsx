@@ -14,6 +14,11 @@ import {
   Award,
   FileText,
   Activity,
+  Scale,
+  Brain,
+  Zap,
+  Star,
+  Trophy,
 } from "lucide-react";
 import {
   Card,
@@ -28,6 +33,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "sonner";
+
+const achievements = [
+  { name: "First Upload", desc: "Upload your first document", icon: FileText, color: "from-amber-500 to-orange-500", unlocked: true },
+  { name: "Risk Detective", desc: "Detect 5+ risks in a document", icon: Shield, color: "from-red-500 to-rose-500", unlocked: true },
+  { name: "Legal Scholar", desc: "Search for 10+ case laws", icon: Scale, color: "from-emerald-500 to-teal-500", unlocked: false },
+  { name: "AI Conversationalist", desc: "Have 20+ AI chats", icon: Brain, color: "from-teal-500 to-cyan-500", unlocked: false },
+  { name: "Clause Master", desc: "Analyze 50+ clauses", icon: Award, color: "from-amber-500 to-yellow-500", unlocked: false },
+  { name: "Power User", desc: "Use all features in one day", icon: Zap, color: "from-orange-500 to-red-500", unlocked: false },
+];
 
 export function ProfileView() {
   const [loading, setLoading] = useState(true);
@@ -98,22 +112,31 @@ export function ProfileView() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <div>
-        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">Profile</h1>
+        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">Profile</h1>
         <p className="text-muted-foreground mt-1">
           Manage your personal information
         </p>
       </div>
 
-      {/* Profile Header */}
-      <Card className="overflow-hidden">
-        <div className="h-32 gradient-bg" />
+      {/* Profile Header with gradient overlay */}
+      <Card className="overflow-hidden card-hover">
+        <div className="h-32 gradient-bg relative overflow-hidden">
+          {/* Decorative pattern */}
+          <div className="absolute inset-0 grid-pattern opacity-10" />
+          <div className="absolute inset-0 bg-gradient-to-t from-card/80 to-transparent" />
+        </div>
         <CardContent className="pt-0">
           <div className="flex flex-col sm:flex-row sm:items-end gap-4 -mt-12">
-            <Avatar className="h-24 w-24 border-4 border-background">
-              <AvatarFallback className="h-24 w-24 gradient-bg text-white text-2xl font-bold">
-                {user?.name?.charAt(0) || user?.email?.charAt(0) || "U"}
-              </AvatarFallback>
-            </Avatar>
+            {/* Avatar with ring animation */}
+            <div className="relative">
+              <Avatar className="h-24 w-24 border-4 border-background shadow-xl ring-4 ring-primary/20 ring-offset-4 ring-offset-background">
+                <AvatarFallback className="h-24 w-24 gradient-bg text-white text-2xl font-bold animate-pulse-glow">
+                  {user?.name?.charAt(0) || user?.email?.charAt(0) || "U"}
+                </AvatarFallback>
+              </Avatar>
+              {/* Online indicator */}
+              <div className="absolute bottom-1 right-1 h-5 w-5 rounded-full bg-emerald-500 border-2 border-background dot-pulse" />
+            </div>
             <div className="flex-1 pb-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-xl font-bold">{user?.name || "User"}</h2>
@@ -132,7 +155,7 @@ export function ProfileView() {
               variant={editing ? "default" : "outline"}
               onClick={() => (editing ? save() : setEditing(true))}
               disabled={saving}
-              className={editing ? "gradient-bg text-white" : ""}
+              className={`card-hover ${editing ? "gradient-bg text-white shadow-lg shadow-primary/20" : ""}`}
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -147,7 +170,7 @@ export function ProfileView() {
         </CardContent>
       </Card>
 
-      {/* Stats */}
+      {/* Stats with card-hover */}
       <div className="grid grid-cols-3 gap-4">
         {[
           { label: "Documents", value: stats.documents, icon: FileText, color: "from-amber-500 to-orange-500" },
@@ -159,8 +182,10 @@ export function ProfileView() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
+            className="animate-scale-in"
           >
-            <Card>
+            <Card className="card-hover relative overflow-hidden">
+              <div className={`absolute top-0 right-0 h-16 w-16 rounded-full bg-gradient-to-br ${stat.color} opacity-10 blur-2xl`} />
               <CardContent className="p-4">
                 <div className={`flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br ${stat.color} text-white shadow-md mb-2`}>
                   <stat.icon className="h-4 w-4" />
@@ -173,8 +198,52 @@ export function ProfileView() {
         ))}
       </div>
 
-      {/* Personal Info */}
-      <Card>
+      {/* Achievement Badges */}
+      <Card className="card-hover">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-amber-500" />
+            Achievement Badges
+          </CardTitle>
+          <CardDescription>
+            Earn badges by using LexAI features
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {achievements.map((badge, i) => (
+              <motion.div
+                key={badge.name}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: i * 0.05 }}
+                className={`p-3 rounded-xl border text-center ${
+                  badge.unlocked
+                    ? "bg-muted/50 border-border card-hover"
+                    : "bg-muted/20 border-border/40 opacity-50"
+                }`}
+              >
+                <div className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full ${
+                  badge.unlocked ? `bg-gradient-to-br ${badge.color} text-white shadow-md` : "bg-secondary text-muted-foreground"
+                } mb-2`}>
+                  <badge.icon className="h-5 w-5" />
+                </div>
+                <p className="text-xs font-semibold">{badge.name}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">{badge.desc}</p>
+                {badge.unlocked && (
+                  <Badge variant="secondary" className="text-[10px] mt-1.5 bg-emerald-500/10 text-emerald-600">
+                    <Star className="h-2.5 w-2.5 mr-0.5" />
+                    Earned
+                  </Badge>
+                )}
+              </motion.div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Personal Info with enhanced inputs */}
+      <Card className="card-hover">
         <CardHeader>
           <CardTitle>Personal Information</CardTitle>
           <CardDescription>Update your personal details</CardDescription>
@@ -189,7 +258,7 @@ export function ProfileView() {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   disabled={!editing}
-                  className="pl-10"
+                  className={`pl-10 ${editing ? "glass-input" : "opacity-70"}`}
                   placeholder="Your name"
                 />
               </div>
@@ -214,7 +283,7 @@ export function ProfileView() {
                 value={form.company}
                 onChange={(e) => setForm({ ...form, company: e.target.value })}
                 disabled={!editing}
-                className="pl-10"
+                className={`pl-10 ${editing ? "glass-input" : "opacity-70"}`}
                 placeholder="Your company"
               />
             </div>

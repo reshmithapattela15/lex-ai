@@ -14,6 +14,12 @@ import {
   Upload as UploadIcon,
   GitCompare,
   Activity,
+  AlertTriangle,
+  Lightbulb,
+  Search,
+  FileSignature,
+  Calendar,
+  Eye,
 } from "lucide-react";
 import {
   Card,
@@ -77,6 +83,22 @@ const stats = [
     icon: Clock,
     color: "from-amber-500 to-yellow-500",
   },
+];
+
+const quickActions = [
+  { icon: UploadIcon, label: "Upload Document", view: "upload" as const, color: "from-amber-500 to-orange-500" },
+  { icon: MessageSquare, label: "AI Chat", view: "chat" as const, color: "from-teal-500 to-emerald-500" },
+  { icon: ShieldAlert, label: "Risk Scan", view: "risk" as const, color: "from-red-500 to-rose-500" },
+  { icon: GitCompare, label: "Compare", view: "compare" as const, color: "from-amber-500 to-yellow-500" },
+  { icon: FileSignature, label: "Legal Notice", view: "notices" as const, color: "from-stone-500 to-amber-500" },
+  { icon: Search, label: "Case Search", view: "cases" as const, color: "from-orange-500 to-red-500" },
+];
+
+const expiringContracts = [
+  { name: "Service Agreement - ABC Corp", expiryDate: "2025-02-15", daysLeft: 12, status: "urgent" as const },
+  { name: "NDA - XYZ Ltd", expiryDate: "2025-03-01", daysLeft: 26, status: "warning" as const },
+  { name: "Employment Contract - J. Smith", expiryDate: "2025-04-10", daysLeft: 66, status: "normal" as const },
+  { name: "Lease Agreement - Office Space", expiryDate: "2025-05-20", daysLeft: 106, status: "safe" as const },
 ];
 
 const activityData = [
@@ -155,6 +177,21 @@ const recentUploads = [
   { name: "Vendor_Terms.txt", type: "Terms", size: "45 KB", risk: "Low", date: "5h ago" },
 ];
 
+const legalTip = "Always include a force majeure clause in your contracts to protect against unforeseen circumstances that prevent fulfillment of obligations.";
+
+function getExpiryStatusConfig(status: "urgent" | "warning" | "normal" | "safe") {
+  switch (status) {
+    case "urgent":
+      return { color: "text-red-600 dark:text-red-400", bg: "bg-red-500/10", border: "border-red-500/20", barColor: "bg-red-500", badgeClass: "bg-red-500/10 text-red-600 border-red-500/20 dark:text-red-400", label: "Urgent" };
+    case "warning":
+      return { color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20", barColor: "bg-amber-500", badgeClass: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400", label: "Warning" };
+    case "normal":
+      return { color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20", barColor: "bg-amber-400", badgeClass: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400", label: "Normal" };
+    case "safe":
+      return { color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20", barColor: "bg-emerald-500", badgeClass: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400", label: "Safe" };
+  }
+}
+
 export function OverviewView() {
   const { setDashboardView } = useAppStore();
   const [animatedStats, setAnimatedStats] = useState<Record<string, number>>({});
@@ -186,14 +223,19 @@ export function OverviewView() {
   }, []);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-8 max-w-7xl mx-auto mesh-bg min-h-screen p-1">
+      {/* Welcome Header */}
+      <motion.div
+        initial={{ opacity: 0, y: -10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
         <div>
-          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">
+          <h1 className="text-fluid-3xl font-bold tracking-tight gradient-text">
             Welcome back 👋
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-muted-foreground mt-1 text-fluid-base">
             Here&apos;s what&apos;s happening with your legal documents today.
           </p>
         </div>
@@ -204,6 +246,32 @@ export function OverviewView() {
           <UploadIcon className="h-4 w-4 mr-2" />
           Upload Document
         </Button>
+      </motion.div>
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {quickActions.map((action, i) => (
+          <motion.div
+            key={action.label}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: i * 0.06, duration: 0.4 }}
+            className="animate-scale-in"
+          >
+            <Card
+              className="card-hover card-glow cursor-pointer border-0 overflow-hidden group relative"
+              onClick={() => setDashboardView(action.view)}
+            >
+              <div className={`absolute inset-0 bg-gradient-to-br ${action.color} opacity-[0.08] group-hover:opacity-[0.15] transition-opacity duration-300`} />
+              <CardContent className="p-4 flex flex-col items-center gap-2 relative z-10">
+                <div className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${action.color} text-white shadow-md group-hover:shadow-lg transition-shadow`}>
+                  <action.icon className="h-5 w-5" />
+                </div>
+                <span className="text-xs font-medium text-center leading-tight">{action.label}</span>
+              </CardContent>
+            </Card>
+          </motion.div>
+        ))}
       </div>
 
       {/* Stats Cards */}
@@ -215,9 +283,9 @@ export function OverviewView() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
           >
-            <Card className="relative overflow-hidden hover:shadow-lg transition-shadow">
+            <Card className="card-hover relative overflow-hidden">
               <div
-                className={`absolute top-0 right-0 h-20 w-20 rounded-full bg-gradient-to-br ${stat.color} opacity-10 blur-2xl`}
+                className={`absolute top-0 right-0 h-24 w-24 rounded-full bg-gradient-to-br ${stat.color} opacity-10 blur-2xl card-glow`}
               />
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
@@ -246,10 +314,10 @@ export function OverviewView() {
         ))}
       </div>
 
-      {/* Charts */}
+      {/* Charts Row - with glass card effect */}
       <div className="grid lg:grid-cols-3 gap-4">
         {/* Activity Chart */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 glass-card">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
@@ -301,7 +369,7 @@ export function OverviewView() {
         </Card>
 
         {/* Risk Distribution */}
-        <Card>
+        <Card className="glass-card">
           <CardHeader>
             <CardTitle>Risk Distribution</CardTitle>
             <CardDescription>By severity level</CardDescription>
@@ -346,8 +414,69 @@ export function OverviewView() {
         </Card>
       </div>
 
-      {/* Bottom row */}
+      {/* Bottom Row - Contract Expiry + Recent Activity */}
       <div className="grid lg:grid-cols-3 gap-4">
+        {/* Contract Expiry Tracker */}
+        <Card className="lg:col-span-1">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/10">
+                  <Calendar className="h-4 w-4 text-red-500" />
+                </div>
+                <div>
+                  <CardTitle className="text-base">Contract Expiry</CardTitle>
+                  <CardDescription className="text-xs">Upcoming deadlines</CardDescription>
+                </div>
+              </div>
+              <Button variant="ghost" size="sm" className="text-primary h-8 px-2">
+                <Eye className="h-3.5 w-3.5 mr-1" />
+                View All
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3 max-h-72 overflow-y-auto scrollbar-thin">
+              {expiringContracts.map((contract, i) => {
+                const config = getExpiryStatusConfig(contract.status);
+                const maxDays = 120;
+                const progressPercent = Math.max(0, Math.min(100, ((maxDays - contract.daysLeft) / maxDays) * 100));
+                return (
+                  <motion.div
+                    key={contract.name}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.08 }}
+                    className={`p-3 rounded-xl border ${config.border} ${config.bg} space-y-2`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-medium leading-tight truncate">{contract.name}</p>
+                      <Badge variant="outline" className={`shrink-0 text-[10px] px-1.5 py-0 ${config.badgeClass}`}>
+                        {config.label}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {contract.daysLeft} days left
+                      </span>
+                      <span>{contract.expiryDate}</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+                      <motion.div
+                        className={`h-full rounded-full ${config.barColor}`}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${progressPercent}%` }}
+                        transition={{ delay: i * 0.08 + 0.3, duration: 0.6, ease: "easeOut" }}
+                      />
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Recent Activity */}
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -381,31 +510,6 @@ export function OverviewView() {
                 </motion.div>
               ))}
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Document Types */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Document Types</CardTitle>
-            <CardDescription>By category</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={documentTypes} layout="vertical">
-                <XAxis type="number" hide />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={80} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--popover)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "12px",
-                    fontSize: "12px",
-                  }}
-                />
-                <Bar dataKey="count" fill="#8b4513" radius={[0, 6, 6, 0]} name="Documents" />
-              </BarChart>
-            </ResponsiveContainer>
           </CardContent>
         </Card>
       </div>
@@ -476,6 +580,34 @@ export function OverviewView() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Legal Tip of the Day */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.6, duration: 0.5 }}
+      >
+        <Card className="border-amber-500/20 bg-gradient-to-r from-amber-500/5 via-transparent to-emerald-500/5 overflow-hidden">
+          <CardContent className="p-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
+                <Lightbulb className="h-5 w-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                  <h4 className="text-sm font-semibold">Legal Tip of the Day</h4>
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-amber-500/10 text-amber-600 border-amber-500/20">
+                    AI Generated
+                  </Badge>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {legalTip}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
     </div>
   );
 }

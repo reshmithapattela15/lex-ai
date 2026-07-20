@@ -13,6 +13,8 @@ import {
   Trash2,
   Eye,
   Sparkles,
+  FileType2,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   Card,
@@ -46,6 +48,13 @@ interface StoredDoc {
   docType: string | null;
   riskScore: string | null;
   createdAt: string;
+}
+
+function getFileIcon(fileName: string) {
+  const ext = fileName.split(".").pop()?.toLowerCase();
+  if (ext === "pdf") return { icon: FileText, color: "text-red-500", bg: "bg-red-500/10" };
+  if (ext === "docx" || ext === "doc") return { icon: FileType2, color: "text-blue-500", bg: "bg-blue-500/10" };
+  return { icon: FileSpreadsheet, color: "text-amber-500", bg: "bg-amber-500/10" };
 }
 
 export function UploadView() {
@@ -195,7 +204,7 @@ export function UploadView() {
     <div className="space-y-6 max-w-5xl mx-auto">
       {/* Header */}
       <div>
-        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">
+        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">
           Upload Documents
         </h1>
         <p className="text-muted-foreground mt-1">
@@ -204,12 +213,12 @@ export function UploadView() {
         </p>
       </div>
 
-      {/* Upload Zone */}
+      {/* Upload Zone with animated border */}
       <Card
-        className={`relative overflow-hidden border-2 border-dashed transition-all ${
+        className={`relative overflow-hidden transition-all duration-300 ${
           dragActive
-            ? "border-primary bg-primary/5 scale-[1.01]"
-            : "border-border hover:border-primary/50"
+            ? "gradient-border scale-[1.01] shadow-lg shadow-primary/10"
+            : "border-2 border-dashed border-border hover:border-primary/50"
         }`}
       >
         <div
@@ -229,8 +238,9 @@ export function UploadView() {
             onChange={(e) => handleFiles(e.target.files)}
           />
           <motion.div
-            animate={dragActive ? { scale: 1.1 } : { scale: 1 }}
-            className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl gradient-bg shadow-lg mb-4"
+            animate={dragActive ? { scale: 1.1, y: -5 } : { scale: 1, y: 0 }}
+            transition={{ type: "spring", stiffness: 300 }}
+            className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl gradient-bg shadow-lg mb-4 animate-pulse-glow"
           >
             <UploadIcon className="h-8 w-8 text-white" />
           </motion.div>
@@ -242,19 +252,19 @@ export function UploadView() {
           </p>
           <div className="flex items-center justify-center gap-2 flex-wrap">
             <Badge variant="secondary" className="gap-1">
-              <FileText className="h-3 w-3" /> PDF
+              <FileText className="h-3 w-3 text-red-500" /> PDF
             </Badge>
             <Badge variant="secondary" className="gap-1">
-              <FileText className="h-3 w-3" /> DOCX
+              <FileType2 className="h-3 w-3 text-blue-500" /> DOCX
             </Badge>
             <Badge variant="secondary" className="gap-1">
-              <FileText className="h-3 w-3" /> TXT
+              <FileSpreadsheet className="h-3 w-3 text-amber-500" /> TXT
             </Badge>
           </div>
         </div>
       </Card>
 
-      {/* Upload Progress */}
+      {/* Upload Progress with animated bar */}
       <AnimatePresence>
         {uploads.length > 0 && (
           <motion.div
@@ -262,65 +272,75 @@ export function UploadView() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
           >
-            <Card>
+            <Card className="card-hover">
               <CardHeader>
                 <CardTitle className="text-lg">Upload Progress</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {uploads.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center gap-3 p-3 rounded-xl border border-border/60"
-                  >
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary shrink-0">
-                      {item.status === "done" ? (
-                        <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                      ) : item.status === "error" ? (
-                        <AlertCircle className="h-5 w-5 text-red-500" />
-                      ) : (
-                        <Loader2 className="h-5 w-5 text-primary animate-spin" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-sm font-medium truncate">
-                          {item.file.name}
-                        </span>
-                        <span className="text-xs text-muted-foreground shrink-0">
-                          {formatSize(item.file.size)}
-                        </span>
-                      </div>
-                      {item.status === "uploading" && (
-                        <Progress value={item.progress} className="h-1.5" />
-                      )}
-                      {item.status === "done" && (
-                        <p className="text-xs text-emerald-600 flex items-center gap-1">
-                          <Sparkles className="h-3 w-3" />
-                          Analyzed successfully
-                        </p>
-                      )}
-                      {item.status === "error" && (
-                        <p className="text-xs text-red-500">{item.error}</p>
-                      )}
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeUpload(item.id)}
-                      className="h-8 w-8 shrink-0"
+                {uploads.map((item) => {
+                  const fileIcon = getFileIcon(item.file.name);
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-3 p-3 rounded-xl border border-border/60"
                     >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
+                      <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${fileIcon.bg} shrink-0`}>
+                        {item.status === "done" ? (
+                          <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                        ) : item.status === "error" ? (
+                          <AlertCircle className="h-5 w-5 text-red-500" />
+                        ) : (
+                          <Loader2 className="h-5 w-5 text-primary animate-spin" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-sm font-medium truncate">
+                            {item.file.name}
+                          </span>
+                          <span className="text-xs text-muted-foreground shrink-0">
+                            {formatSize(item.file.size)}
+                          </span>
+                        </div>
+                        {item.status === "uploading" && (
+                          <div className="relative h-2 rounded-full bg-muted overflow-hidden">
+                            <motion.div
+                              className="absolute inset-y-0 left-0 gradient-bg rounded-full"
+                              initial={{ width: "0%" }}
+                              animate={{ width: `${item.progress}%` }}
+                              transition={{ duration: 0.3 }}
+                            />
+                          </div>
+                        )}
+                        {item.status === "done" && (
+                          <p className="text-xs text-emerald-600 flex items-center gap-1">
+                            <Sparkles className="h-3 w-3" />
+                            Analyzed successfully
+                          </p>
+                        )}
+                        {item.status === "error" && (
+                          <p className="text-xs text-red-500">{item.error}</p>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeUpload(item.id)}
+                        className="h-8 w-8 shrink-0"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
               </CardContent>
             </Card>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Documents List */}
-      <Card>
+      {/* Documents List with card-hover and file type icons */}
+      <Card className="card-hover">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
@@ -329,7 +349,7 @@ export function UploadView() {
                 All uploaded legal documents
               </CardDescription>
             </div>
-            <Button variant="outline" size="sm" onClick={loadDocuments}>
+            <Button variant="outline" size="sm" onClick={loadDocuments} className="card-hover">
               Refresh
             </Button>
           </div>
@@ -340,14 +360,9 @@ export function UploadView() {
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="flex items-center gap-3 p-3 rounded-xl animate-pulse"
-                >
-                  <div className="h-10 w-10 rounded-lg bg-muted" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 w-1/3 bg-muted rounded" />
-                    <div className="h-3 w-1/4 bg-muted rounded" />
-                  </div>
-                </div>
+                  className="flex items-center gap-3 p-3 rounded-xl skeleton-loading"
+                  style={{ height: 60 }}
+                />
               ))}
             </div>
           ) : documents.length === 0 ? (
@@ -359,79 +374,83 @@ export function UploadView() {
             </div>
           ) : (
             <div className="space-y-2 max-h-96 overflow-y-auto scrollbar-thin">
-              {documents.map((doc) => (
-                <motion.div
-                  key={doc.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-border/60 hover:shadow-md hover:bg-accent/30 transition-all group"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary shrink-0">
-                    <FileText className="h-5 w-5 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm font-medium truncate">
-                        {doc.title}
-                      </span>
-                      {doc.docType && (
-                        <Badge variant="secondary" className="text-xs shrink-0">
-                          {doc.docType}
-                        </Badge>
-                      )}
+              {documents.map((doc, i) => {
+                const fileIcon = getFileIcon(doc.fileName || doc.title);
+                return (
+                  <motion.div
+                    key={doc.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.03 }}
+                    className="flex items-center gap-3 p-3 rounded-xl border border-border/60 hover:shadow-md hover:bg-accent/30 transition-all group card-hover"
+                  >
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${fileIcon.bg} shrink-0`}>
+                      <fileIcon.icon className={`h-5 w-5 ${fileIcon.color}`} />
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                      <span>{formatSize(doc.fileSize)}</span>
-                      <span>·</span>
-                      <span>{new Date(doc.createdAt).toLocaleDateString()}</span>
-                      {doc.riskScore && (
-                        <>
-                          <span>·</span>
-                          <span
-                            className={
-                              doc.riskScore === "high" || doc.riskScore === "critical"
-                                ? "text-red-500 font-medium"
-                                : doc.riskScore === "medium"
-                                ? "text-amber-500 font-medium"
-                                : "text-emerald-500 font-medium"
-                            }
-                          >
-                            Risk: {doc.riskScore}
-                          </span>
-                        </>
-                      )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-sm font-medium truncate">
+                          {doc.title}
+                        </span>
+                        {doc.docType && (
+                          <Badge variant="secondary" className="text-xs shrink-0">
+                            {doc.docType}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        <span>{formatSize(doc.fileSize)}</span>
+                        <span>·</span>
+                        <span>{new Date(doc.createdAt).toLocaleDateString()}</span>
+                        {doc.riskScore && (
+                          <>
+                            <span>·</span>
+                            <span
+                              className={
+                                doc.riskScore === "high" || doc.riskScore === "critical"
+                                  ? "text-red-500 font-medium"
+                                  : doc.riskScore === "medium"
+                                  ? "text-amber-500 font-medium"
+                                  : "text-emerald-500 font-medium"
+                              }
+                            >
+                              Risk: {doc.riskScore}
+                            </span>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => openDocument(doc)}
-                    >
-                      <Eye className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-red-500 hover:text-red-600"
-                      onClick={async () => {
-                        try {
-                          await fetch(`/api/documents/list?id=${doc.id}`, {
-                            method: "DELETE",
-                          });
-                          toast.success("Document deleted");
-                          loadDocuments();
-                        } catch {
-                          toast.error("Failed to delete");
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </motion.div>
-              ))}
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => openDocument(doc)}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-red-500 hover:text-red-600"
+                        onClick={async () => {
+                          try {
+                            await fetch(`/api/documents/list?id=${doc.id}`, {
+                              method: "DELETE",
+                            });
+                            toast.success("Document deleted");
+                            loadDocuments();
+                          } catch {
+                            toast.error("Failed to delete");
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </motion.div>
+                );
+              })}
             </div>
           )}
         </CardContent>

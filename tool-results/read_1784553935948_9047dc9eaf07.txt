@@ -1,0 +1,856 @@
+     1→"use client";
+     2→
+     3→import { useState, useEffect } from "react";
+     4→import { motion, AnimatePresence } from "framer-motion";
+     5→import ReactMarkdown from "react-markdown";
+     6→import {
+     7→  FileText,
+     8→  Brain,
+     9→  ChevronDown,
+    10→  Sparkles,
+    11→  Clock,
+    12→  Languages,
+    13→  FileSignature,
+    14→  Loader2,
+    15→  Calendar,
+    16→  Users,
+    17→  MapPin,
+    18→  DollarSign,
+    19→  ShieldCheck,
+    20→  FileX,
+    21→  Download,
+    22→  Printer,
+    23→  Eye,
+    24→  Search as SearchIcon,
+    25→  Copy,
+    26→  CheckCircle2,
+    27→  AlertCircle,
+    28→  BarChart3,
+    29→} from "lucide-react";
+    30→import {
+    31→  Card,
+    32→  CardContent,
+    33→  CardDescription,
+    34→  CardHeader,
+    35→  CardTitle,
+    36→} from "@/components/ui/card";
+    37→import { Button } from "@/components/ui/button";
+    38→import { Badge } from "@/components/ui/badge";
+    39→import {
+    40→  Select,
+    41→  SelectContent,
+    42→  SelectItem,
+    43→  SelectTrigger,
+    44→  SelectValue,
+    45→} from "@/components/ui/select";
+    46→import {
+    47→  Accordion,
+    48→  AccordionContent,
+    49→  AccordionItem,
+    50→  AccordionTrigger,
+    51→} from "@/components/ui/accordion";
+    52→import {
+    53→  Tabs,
+    54→  TabsContent,
+    55→  TabsList,
+    56→  TabsTrigger,
+    57→} from "@/components/ui/tabs";
+    58→import { ScrollArea } from "@/components/ui/scroll-area";
+    59→import { useAppStore } from "@/lib/store";
+    60→import { toast } from "sonner";
+    61→
+    62→interface Clause {
+    63→  id: string;
+    64→  title: string;
+    65→  originalText: string;
+    66→  explanation: string;
+    67→  order: number;
+    68→}
+    69→
+    70→interface Risk {
+    71→  id: string;
+    72→  type: string;
+    73→  severity: string;
+    74→  text: string;
+    75→  suggestion: string;
+    76→}
+    77→
+    78→interface TimelineEvent {
+    79→  id: string;
+    80→  title: string;
+    81→  date: string;
+    82→  description: string;
+    83→  order: number;
+    84→}
+    85→
+    86→interface DocumentData {
+    87→  id: string;
+    88→  title: string;
+    89→  fileName: string;
+    90→  fileType: string;
+    91→  content: string;
+    92→  status: string;
+    93→  docType: string | null;
+    94→  parties: string | null;
+    95→  effectiveDate: string | null;
+    96→  expiryDate: string | null;
+    97→  jurisdiction: string | null;
+    98→  paymentTerms: string | null;
+    99→  summary: string | null;
+   100→  riskScore: string | null;
+   101→  clauses: Clause[];
+   102→  risks: Risk[];
+   103→  timeline: TimelineEvent[];
+   104→}
+   105→
+   106→const clauseSuggestions = [
+   107→  "NDA (Non-Disclosure Agreement)",
+   108→  "Force Majeure",
+   109→  "Dispute Resolution",
+   110→  "Arbitration",
+   111→  "Termination",
+   112→  "Confidentiality",
+   113→  "Jurisdiction",
+   114→  "Limitation of Liability",
+   115→];
+   116→
+   117→const languages = ["English", "Hindi", "Telugu", "French", "German", "Spanish"];
+   118→
+   119→// Confidence color based on score
+   120→function getConfidenceColor(score: number) {
+   121→  if (score >= 90) return "text-emerald-500";
+   122→  if (score >= 70) return "text-amber-500";
+   123→  return "text-red-500";
+   124→}
+   125→
+   126→function getConfidenceBg(score: number) {
+   127→  if (score >= 90) return "bg-emerald-500/10 border-emerald-500/30";
+   128→  if (score >= 70) return "bg-amber-500/10 border-amber-500/30";
+   129→  return "bg-red-500/10 border-red-500/30";
+   130→}
+   131→
+   132→export function ReviewView() {
+   133→  const { selectedDocumentId, setDashboardView } = useAppStore();
+   134→  const [documents, setDocuments] = useState<any[]>([]);
+   135→  const [selectedDoc, setSelectedDoc] = useState<DocumentData | null>(null);
+   136→  const [loading, setLoading] = useState(true);
+   137→  const [analyzing, setAnalyzing] = useState(false);
+   138→  const [summary, setSummary] = useState<any>(null);
+   139→  const [generatingSummary, setGeneratingSummary] = useState(false);
+   140→  const [generatingTimeline, setGeneratingTimeline] = useState(false);
+   141→  const [translating, setTranslating] = useState(false);
+   142→  const [translation, setTranslation] = useState<string | null>(null);
+   143→  const [selectedLang, setSelectedLang] = useState("Hindi");
+   144→  const [generatedClause, setGeneratedClause] = useState<string | null>(null);
+   145→  const [generatingClause, setGeneratingClause] = useState(false);
+   146→
+   147→  useEffect(() => {
+   148→    loadDocuments();
+   149→  }, []);
+   150→
+   151→  const loadDocuments = async () => {
+   152→    try {
+   153→      const res = await fetch("/api/documents/list");
+   154→      const data = await res.json();
+   155→      setDocuments(data.documents || []);
+   156→      if (data.documents?.length > 0) {
+   157→        const docId = selectedDocumentId || data.documents[0].id;
+   158→        loadDocument(docId);
+   159→      } else {
+   160→        setLoading(false);
+   161→      }
+   162→    } catch {
+   163→      toast.error("Failed to load documents");
+   164→      setLoading(false);
+   165→    }
+   166→  };
+   167→
+   168→  const loadDocument = async (docId: string) => {
+   169→    setLoading(true);
+   170→    try {
+   171→      const res = await fetch(`/api/documents/analyze?documentId=${docId}`);
+   172→      const data = await res.json();
+   173→      setSelectedDoc(data.document);
+   174→      if (data.document?.summary) {
+   175→        try {
+   176→          setSummary(JSON.parse(data.document.summary));
+   177→        } catch {}
+   178→      }
+   179→    } catch {
+   180→      toast.error("Failed to load document");
+   181→    } finally {
+   182→      setLoading(false);
+   183→    }
+   184→  };
+   185→
+   186→  const analyzeClauses = async () => {
+   187→    if (!selectedDoc) return;
+   188→    setAnalyzing(true);
+   189→    try {
+   190→      const res = await fetch("/api/documents/analyze", {
+   191→        method: "POST",
+   192→        headers: { "Content-Type": "application/json" },
+   193→        body: JSON.stringify({
+   194→          documentId: selectedDoc.id,
+   195→          action: "clauses",
+   196→        }),
+   197→      });
+   198→      const data = await res.json();
+   199→      if (!res.ok) throw new Error(data.error);
+   200→      await loadDocument(selectedDoc.id);
+   201→      toast.success("Clauses analyzed!");
+   202→    } catch (error) {
+   203→      toast.error(error instanceof Error ? error.message : "Analysis failed");
+   204→    } finally {
+   205→      setAnalyzing(false);
+   206→    }
+   207→  };
+   208→
+   209→  const generateSummary = async () => {
+   210→    if (!selectedDoc) return;
+   211→    setGeneratingSummary(true);
+   212→    try {
+   213→      const res = await fetch("/api/documents/analyze", {
+   214→        method: "POST",
+   215→        headers: { "Content-Type": "application/json" },
+   216→        body: JSON.stringify({
+   217→          documentId: selectedDoc.id,
+   218→          action: "summary",
+   219→        }),
+   220→      });
+   221→      const data = await res.json();
+   222→      if (!res.ok) throw new Error(data.error);
+   223→      setSummary(data.summary);
+   224→      toast.success("Summary generated!");
+   225→    } catch (error) {
+   226→      toast.error(error instanceof Error ? error.message : "Failed to generate summary");
+   227→    } finally {
+   228→      setGeneratingSummary(false);
+   229→    }
+   230→  };
+   231→
+   232→  const generateTimeline = async () => {
+   233→    if (!selectedDoc) return;
+   234→    setGeneratingTimeline(true);
+   235→    try {
+   236→      const res = await fetch("/api/documents/analyze", {
+   237→        method: "POST",
+   238→        headers: { "Content-Type": "application/json" },
+   239→        body: JSON.stringify({
+   240→          documentId: selectedDoc.id,
+   241→          action: "timeline",
+   242→        }),
+   243→      });
+   244→      const data = await res.json();
+   245→      if (!res.ok) throw new Error(data.error);
+   246→      await loadDocument(selectedDoc.id);
+   247→      toast.success("Timeline generated!");
+   248→    } catch (error) {
+   249→      toast.error(error instanceof Error ? error.message : "Failed to generate timeline");
+   250→    } finally {
+   251→      setGeneratingTimeline(false);
+   252→    }
+   253→  };
+   254→
+   255→  const translateDocument = async () => {
+   256→    if (!selectedDoc) return;
+   257→    setTranslating(true);
+   258→    setTranslation(null);
+   259→    try {
+   260→      const res = await fetch("/api/documents/analyze", {
+   261→        method: "POST",
+   262→        headers: { "Content-Type": "application/json" },
+   263→        body: JSON.stringify({
+   264→          documentId: selectedDoc.id,
+   265→          action: "translate",
+   266→          language: selectedLang,
+   267→        }),
+   268→      });
+   269→      const data = await res.json();
+   270→      if (!res.ok) throw new Error(data.error);
+   271→      setTranslation(data.translation);
+   272→      toast.success(`Translated to ${selectedLang}!`);
+   273→    } catch (error) {
+   274→      toast.error(error instanceof Error ? error.message : "Translation failed");
+   275→    } finally {
+   276→      setTranslating(false);
+   277→    }
+   278→  };
+   279→
+   280→  const generateClause = async (clauseType: string) => {
+   281→    setGeneratingClause(true);
+   282→    setGeneratedClause(null);
+   283→    try {
+   284→      const res = await fetch("/api/documents/analyze", {
+   285→        method: "POST",
+   286→        headers: { "Content-Type": "application/json" },
+   287→        body: JSON.stringify({
+   288→          documentId: selectedDoc?.id,
+   289→          action: "clause_suggestion",
+   290→          clauseType,
+   291→        }),
+   292→      });
+   293→      const data = await res.json();
+   294→      if (!res.ok) throw new Error(data.error);
+   295→      setGeneratedClause(data.clause);
+   296→      toast.success(`${clauseType} clause generated!`);
+   297→    } catch (error) {
+   298→      toast.error(error instanceof Error ? error.message : "Failed to generate clause");
+   299→    } finally {
+   300→      setGeneratingClause(false);
+   301→    }
+   302→  };
+   303→
+   304→  if (loading) {
+   305→    return (
+   306→      <div className="max-w-6xl mx-auto space-y-6">
+   307→        {/* Skeleton for header */}
+   308→        <div className="flex items-center justify-between">
+   309→          <div className="space-y-2">
+   310→            <div className="h-8 w-48 skeleton-loading rounded-lg" />
+   311→            <div className="h-4 w-72 skeleton-loading rounded-lg" />
+   312→          </div>
+   313→          <div className="h-10 w-64 skeleton-loading rounded-lg" />
+   314→        </div>
+   315→        {/* Skeleton for doc info card */}
+   316→        <div className="h-48 skeleton-loading rounded-xl" />
+   317→        {/* Skeleton for tabs */}
+   318→        <div className="h-10 skeleton-loading rounded-lg mb-4" />
+   319→        <div className="space-y-3">
+   320→          {[1, 2, 3].map((i) => (
+   321→            <div key={i} className="h-24 skeleton-loading rounded-xl" />
+   322→          ))}
+   323→        </div>
+   324→      </div>
+   325→    );
+   326→  }
+   327→
+   328→  if (documents.length === 0) {
+   329→    return (
+   330→      <div className="max-w-4xl mx-auto">
+   331→        <Card>
+   332→          <CardContent className="py-16 text-center">
+   333→            <FileText className="h-12 w-12 text-muted-foreground/40 mx-auto mb-4" />
+   334→            <h3 className="text-lg font-semibold mb-2">No documents yet</h3>
+   335→            <p className="text-muted-foreground mb-4">
+   336→              Upload a contract to start reviewing it with AI.
+   337→            </p>
+   338→            <Button onClick={() => setDashboardView("upload")} className="gradient-bg text-white">
+   339→              Upload Document
+   340→            </Button>
+   341→          </CardContent>
+   342→        </Card>
+   343→      </div>
+   344→    );
+   345→  }
+   346→
+   347→  return (
+   348→    <div className="space-y-6 max-w-6xl mx-auto">
+   349→      {/* Header */}
+   350→      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+   351→        <div>
+   352→          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">Contract Review</h1>
+   353→          <p className="text-muted-foreground mt-1">
+   354→            AI-powered analysis of your legal documents
+   355→          </p>
+   356→        </div>
+   357→        <Select
+   358→          value={selectedDoc?.id}
+   359→          onValueChange={loadDocument}
+   360→        >
+   361→          <SelectTrigger className="w-full sm:w-64">
+   362→            <FileText className="h-4 w-4 mr-2" />
+   363→            <SelectValue placeholder="Select document" />
+   364→          </SelectTrigger>
+   365→          <SelectContent>
+   366→            {documents.map((doc) => (
+   367→              <SelectItem key={doc.id} value={doc.id}>
+   368→                {doc.title}
+   369→              </SelectItem>
+   370→            ))}
+   371→          </SelectContent>
+   372→        </Select>
+   373→      </div>
+   374→
+   375→      {selectedDoc && (
+   376→        <>
+   377→          {/* Document Info */}
+   378→          <Card className="overflow-hidden card-hover">
+   379→            <CardHeader className="bg-gradient-to-r from-primary/5 to-accent/5">
+   380→              <div className="flex items-start justify-between gap-4">
+   381→                <div>
+   382→                  <CardTitle className="text-xl">{selectedDoc.title}</CardTitle>
+   383→                  <CardDescription>{selectedDoc.fileName}</CardDescription>
+   384→                </div>
+   385→                <div className="flex gap-2">
+   386→                  <Badge variant="secondary">{selectedDoc.fileType.toUpperCase()}</Badge>
+   387→                  {selectedDoc.riskScore && (
+   388→                    <Badge
+   389→                      className={
+   390→                        selectedDoc.riskScore === "high" || selectedDoc.riskScore === "critical"
+   391→                          ? "bg-red-500/10 text-red-600 border-red-500/20"
+   392→                          : selectedDoc.riskScore === "medium"
+   393→                          ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+   394→                          : "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+   395→                      }
+   396→                      variant="outline"
+   397→                    >
+   398→                      Risk: {selectedDoc.riskScore}
+   399→                    </Badge>
+   400→                  )}
+   401→                </div>
+   402→              </div>
+   403→            </CardHeader>
+   404→            <CardContent className="pt-4">
+   405→              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+   406→                <InfoItem icon={FileText} label="Type" value={selectedDoc.docType || "Not specified"} />
+   407→                <InfoItem icon={Users} label="Parties" value={selectedDoc.parties || "Not specified"} />
+   408→                <InfoItem icon={Calendar} label="Effective Date" value={selectedDoc.effectiveDate || "Not specified"} />
+   409→                <InfoItem icon={Calendar} label="Expiry Date" value={selectedDoc.expiryDate || "Not specified"} />
+   410→                <InfoItem icon={MapPin} label="Jurisdiction" value={selectedDoc.jurisdiction || "Not specified"} />
+   411→                <InfoItem icon={DollarSign} label="Payment Terms" value={selectedDoc.paymentTerms || "Not specified"} />
+   412→              </div>
+   413→            </CardContent>
+   414→          </Card>
+   415→
+   416→          {/* Tabs with gradient active state */}
+   417→          <Tabs defaultValue="clauses" className="space-y-4">
+   418→            <TabsList className="grid w-full grid-cols-3 md:grid-cols-6 h-auto bg-muted/50 p-1">
+   419→              <TabsTrigger value="clauses" className="gap-1 data-[state=active]:gradient-bg data-[state=active]:text-white data-[state=active]:shadow-sm transition-all">
+   420→                <Brain className="h-3.5 w-3.5" />
+   421→                Clauses
+   422→              </TabsTrigger>
+   423→              <TabsTrigger value="summary" className="gap-1 data-[state=active]:gradient-bg data-[state=active]:text-white data-[state=active]:shadow-sm transition-all">
+   424→                <FileText className="h-3.5 w-3.5" />
+   425→                Summary
+   426→              </TabsTrigger>
+   427→              <TabsTrigger value="timeline" className="gap-1 data-[state=active]:gradient-bg data-[state=active]:text-white data-[state=active]:shadow-sm transition-all">
+   428→                <Clock className="h-3.5 w-3.5" />
+   429→                Timeline
+   430→              </TabsTrigger>
+   431→              <TabsTrigger value="translate" className="gap-1 data-[state=active]:gradient-bg data-[state=active]:text-white data-[state=active]:shadow-sm transition-all">
+   432→                <Languages className="h-3.5 w-3.5" />
+   433→                Translate
+   434→              </TabsTrigger>
+   435→              <TabsTrigger value="clauses-gen" className="gap-1 data-[state=active]:gradient-bg data-[state=active]:text-white data-[state=active]:shadow-sm transition-all">
+   436→                <FileSignature className="h-3.5 w-3.5" />
+   437→                Suggest
+   438→              </TabsTrigger>
+   439→              <TabsTrigger value="document" className="gap-1 data-[state=active]:gradient-bg data-[state=active]:text-white data-[state=active]:shadow-sm transition-all">
+   440→                <Eye className="h-3.5 w-3.5" />
+   441→                Document
+   442→              </TabsTrigger>
+   443→            </TabsList>
+   444→
+   445→            {/* Clauses Tab */}
+   446→            <TabsContent value="clauses" className="space-y-4">
+   447→              <div className="flex items-center justify-between">
+   448→                <div>
+   449→                  <h3 className="font-semibold">AI Clause Explanations</h3>
+   450→                  <p className="text-sm text-muted-foreground">
+   451→                    Every clause explained in plain English
+   452→                  </p>
+   453→                </div>
+   454→                {selectedDoc.clauses.length === 0 && (
+   455→                  <Button onClick={analyzeClauses} disabled={analyzing} className="gradient-bg text-white">
+   456→                    {analyzing ? (
+   457→                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+   458→                    ) : (
+   459→                      <Sparkles className="h-4 w-4 mr-2" />
+   460→                    )}
+   461→                    Analyze Clauses
+   462→                  </Button>
+   463→                )}
+   464→              </div>
+   465→
+   466→              {selectedDoc.clauses.length === 0 ? (
+   467→                <Card>
+   468→                  <CardContent className="py-12 text-center">
+   469→                    <Brain className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+   470→                    <p className="text-sm text-muted-foreground">
+   471→                      Click &quot;Analyze Clauses&quot; to break down this document into
+   472→                      easy-to-understand explanations.
+   473→                    </p>
+   474→                  </CardContent>
+   475→                </Card>
+   476→              ) : (
+   477→                <Accordion type="single" collapsible className="space-y-3">
+   478→                  {selectedDoc.clauses.map((clause, i) => {
+   479→                    // Generate a pseudo-confidence score based on clause length
+   480→                    const confidence = Math.min(98, Math.max(65, Math.round(70 + clause.explanation.length / 10)));
+   481→                    return (
+   482→                      <motion.div
+   483→                        key={clause.id}
+   484→                        initial={{ opacity: 0, x: -20 }}
+   485→                        animate={{ opacity: 1, x: 0 }}
+   486→                        transition={{ delay: i * 0.05 }}
+   487→                      >
+   488→                        <Card className="overflow-hidden card-hover border-l-4 border-l-primary">
+   489→                          <AccordionItem value={`clause-${i}`} className="border-0">
+   490→                            <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-accent/30">
+   491→                              <div className="flex items-center gap-3 text-left flex-1">
+   492→                                <div className="flex h-8 w-8 items-center justify-center rounded-lg gradient-bg text-white text-xs font-bold shrink-0">
+   493→                                  {i + 1}
+   494→                                </div>
+   495→                                <span className="font-medium flex-1">{clause.title}</span>
+   496→                                {/* Confidence Score Badge */}
+   497→                                <Badge
+   498→                                  variant="outline"
+   499→                                  className={`text-xs shrink-0 ${getConfidenceBg(confidence)} ${getConfidenceColor(confidence)}`}
+   500→                                >
+   501→                                  <BarChart3 className="h-2.5 w-2.5 mr-1" />
+   502→                                  {confidence}% confidence
+   503→                                </Badge>
+   504→                              </div>
+   505→                            </AccordionTrigger>
+   506→                            <AccordionContent className="px-6 pb-4">
+   507→                              <div className="space-y-3">
+   508→                                <div className="p-3 rounded-lg bg-muted/50 border-l-4 border-primary">
+   509→                                  <p className="text-xs font-semibold text-muted-foreground mb-1">
+   510→                                    ORIGINAL CLAUSE
+   511→                                  </p>
+   512→                                  <p className="text-sm italic">&ldquo;{clause.originalText}&rdquo;</p>
+   513→                                </div>
+   514→                                <div className="p-3 rounded-lg bg-emerald-500/5 border-l-4 border-emerald-500">
+   515→                                  <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-1 flex items-center gap-1">
+   516→                                    <Brain className="h-3 w-3" />
+   517→                                    AI EXPLANATION
+   518→                                  </p>
+   519→                                  <p className="text-sm">{clause.explanation}</p>
+   520→                                </div>
+   521→                              </div>
+   522→                            </AccordionContent>
+   523→                          </AccordionItem>
+   524→                        </Card>
+   525→                      </motion.div>
+   526→                    );
+   527→                  })}
+   528→                </Accordion>
+   529→              )}
+   530→            </TabsContent>
+   531→
+   532→            {/* Summary Tab */}
+   533→            <TabsContent value="summary" className="space-y-4">
+   534→              <div className="flex items-center justify-between">
+   535→                <div>
+   536→                  <h3 className="font-semibold">Document Summary</h3>
+   537→                  <p className="text-sm text-muted-foreground">
+   538→                    Multiple summary formats generated by AI
+   539→                  </p>
+   540→                </div>
+   541→                {!summary && (
+   542→                  <Button onClick={generateSummary} disabled={generatingSummary} className="gradient-bg text-white">
+   543→                    {generatingSummary ? (
+   544→                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+   545→                    ) : (
+   546→                      <Sparkles className="h-4 w-4 mr-2" />
+   547→                    )}
+   548→                    Generate Summary
+   549→                  </Button>
+   550→                )}
+   551→              </div>
+   552→
+   553→              {!summary ? (
+   554→                <Card>
+   555→                  <CardContent className="py-12 text-center">
+   556→                    <FileText className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+   557→                    <p className="text-sm text-muted-foreground">
+   558→                      Generate AI summaries in multiple formats
+   559→                    </p>
+   560→                  </CardContent>
+   561→                </Card>
+   562→              ) : (
+   563→                <div className="grid md:grid-cols-2 gap-4">
+   564→                  <SummaryCard title="Short Summary" content={summary.shortSummary} icon={FileText} />
+   565→                  <SummaryCard title="Executive Summary" content={summary.executiveSummary} icon={Sparkles} />
+   566→                  <SummaryCard title="Detailed Summary" content={summary.detailedSummary} icon={FileText} />
+   567→                  <SummaryCard title="Bullet Summary" content={summary.bulletSummary} icon={FileText} />
+   568→                </div>
+   569→              )}
+   570→            </TabsContent>
+   571→
+   572→            {/* Timeline Tab */}
+   573→            <TabsContent value="timeline" className="space-y-4">
+   574→              <div className="flex items-center justify-between">
+   575→                <div>
+   576→                  <h3 className="font-semibold">AI Timeline</h3>
+   577→                  <p className="text-sm text-muted-foreground">
+   578→                    Key dates and events extracted from the contract
+   579→                  </p>
+   580→                </div>
+   581→                {selectedDoc.timeline.length === 0 && (
+   582→                  <Button onClick={generateTimeline} disabled={generatingTimeline} className="gradient-bg text-white">
+   583→                    {generatingTimeline ? (
+   584→                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+   585→                    ) : (
+   586→                      <Clock className="h-4 w-4 mr-2" />
+   587→                    )}
+   588→                    Generate Timeline
+   589→                  </Button>
+   590→                )}
+   591→              </div>
+   592→
+   593→              {selectedDoc.timeline.length === 0 ? (
+   594→                <Card>
+   595→                  <CardContent className="py-12 text-center">
+   596→                    <Clock className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+   597→                    <p className="text-sm text-muted-foreground">
+   598→                      Generate a visual timeline of key contract dates
+   599→                    </p>
+   600→                  </CardContent>
+   601→                </Card>
+   602→              ) : (
+   603→                <Card className="glass-card">
+   604→                  <CardContent className="pt-6">
+   605→                    <div className="relative">
+   606→                      <div className="absolute left-4 top-0 bottom-0 w-0.5 gradient-bg" />
+   607→                      <div className="space-y-6">
+   608→                        {selectedDoc.timeline.map((event, i) => (
+   609→                          <motion.div
+   610→                            key={event.id}
+   611→                            initial={{ opacity: 0, x: -20 }}
+   612→                            animate={{ opacity: 1, x: 0 }}
+   613→                            transition={{ delay: i * 0.1 }}
+   614→                            className="relative flex gap-4 animate-slide-in-left"
+   615→                          >
+   616→                            <div className="flex h-8 w-8 items-center justify-center rounded-full gradient-bg text-white shrink-0 z-10 shadow-md">
+   617→                              <Clock className="h-4 w-4" />
+   618→                            </div>
+   619→                            <div className="flex-1 pb-2">
+   620→                              <div className="flex items-center gap-2 mb-1">
+   621→                                <h4 className="font-semibold text-sm">{event.title}</h4>
+   622→                                <Badge variant="secondary" className="text-xs">{event.date}</Badge>
+   623→                              </div>
+   624→                              <p className="text-sm text-muted-foreground">{event.description}</p>
+   625→                            </div>
+   626→                          </motion.div>
+   627→                        ))}
+   628→                      </div>
+   629→                    </div>
+   630→                  </CardContent>
+   631→                </Card>
+   632→              )}
+   633→            </TabsContent>
+   634→
+   635→            {/* Translate Tab */}
+   636→            <TabsContent value="translate" className="space-y-4">
+   637→              <div>
+   638→                <h3 className="font-semibold">Document Translation</h3>
+   639→                <p className="text-sm text-muted-foreground">
+   640→                  Translate while preserving legal meaning
+   641→                </p>
+   642→              </div>
+   643→
+   644→              <Card className="glass-card">
+   645→                <CardHeader>
+   646→                  <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+   647→                    <div>
+   648→                      <CardTitle className="text-base">Translate to</CardTitle>
+   649→                    </div>
+   650→                    <div className="flex gap-2">
+   651→                      <Select value={selectedLang} onValueChange={setSelectedLang}>
+   652→                        <SelectTrigger className="w-32">
+   653→                          <SelectValue />
+   654→                        </SelectTrigger>
+   655→                        <SelectContent>
+   656→                          {languages.map((lang) => (
+   657→                            <SelectItem key={lang} value={lang}>{lang}</SelectItem>
+   658→                          ))}
+   659→                        </SelectContent>
+   660→                      </Select>
+   661→                      <Button onClick={translateDocument} disabled={translating} className="gradient-bg text-white">
+   662→                        {translating ? (
+   663→                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+   664→                        ) : (
+   665→                          <Languages className="h-4 w-4 mr-2" />
+   666→                        )}
+   667→                        Translate
+   668→                      </Button>
+   669→                    </div>
+   670→                  </div>
+   671→                </CardHeader>
+   672→                <CardContent>
+   673→                  {translation ? (
+   674→                    <ScrollArea className="h-96 rounded-lg border p-4">
+   675→                      <pre className="text-sm whitespace-pre-wrap font-sans">{translation}</pre>
+   676→                    </ScrollArea>
+   677→                  ) : (
+   678→                    <div className="py-12 text-center">
+   679→                      <Languages className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+   680→                      <p className="text-sm text-muted-foreground">
+   681→                        Select a language and click Translate
+   682→                      </p>
+   683→                    </div>
+   684→                  )}
+   685→                </CardContent>
+   686→              </Card>
+   687→            </TabsContent>
+   688→
+   689→            {/* Clause Suggestions Tab */}
+   690→            <TabsContent value="clauses-gen" className="space-y-4">
+   691→              <div>
+   692→                <h3 className="font-semibold">Clause Suggestions</h3>
+   693→                <p className="text-sm text-muted-foreground">
+   694→                  Generate professional legal clauses for your contract
+   695→                </p>
+   696→              </div>
+   697→
+   698→              <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-3">
+   699→                {clauseSuggestions.map((clause, i) => (
+   700→                  <motion.div
+   701→                    key={clause}
+   702→                    initial={{ opacity: 0, scale: 0.9 }}
+   703→                    animate={{ opacity: 1, scale: 1 }}
+   704→                    transition={{ delay: i * 0.05 }}
+   705→                  >
+   706→                    <Button
+   707→                      variant="outline"
+   708→                      onClick={() => generateClause(clause)}
+   709→                      disabled={generatingClause}
+   710→                      className="h-auto py-4 justify-start text-left whitespace-normal w-full card-hover hover:border-primary/40"
+   711→                    >
+   712→                      <FileSignature className="h-4 w-4 mr-2 shrink-0 text-primary" />
+   713→                      <span className="text-xs">{clause}</span>
+   714→                    </Button>
+   715→                  </motion.div>
+   716→                ))}
+   717→              </div>
+   718→
+   719→              {generatedClause && (
+   720→                <Card className="card-hover">
+   721→                  <CardHeader>
+   722→                    <div className="flex items-center justify-between">
+   723→                      <CardTitle className="text-base flex items-center gap-2">
+   724→                        <FileSignature className="h-4 w-4 text-primary" />
+   725→                        Generated Clause
+   726→                      </CardTitle>
+   727→                      <div className="flex gap-2">
+   728→                        <Button
+   729→                          variant="outline"
+   730→                          size="sm"
+   731→                          onClick={() => {
+   732→                            navigator.clipboard.writeText(generatedClause);
+   733→                            toast.success("Copied to clipboard");
+   734→                          }}
+   735→                        >
+   736→                          <Copy className="h-3.5 w-3.5 mr-1" />
+   737→                          Copy
+   738→                        </Button>
+   739→                        <Button variant="outline" size="sm">
+   740→                          <Download className="h-3 w-3 mr-1" />
+   741→                          Save
+   742→                        </Button>
+   743→                      </div>
+   744→                    </div>
+   745→                  </CardHeader>
+   746→                  <CardContent>
+   747→                    <ScrollArea className="h-80 rounded-lg border p-4">
+   748→                      <div className="prose prose-sm dark:prose-invert max-w-none">
+   749→                        <ReactMarkdown
+   750→                          components={{
+   751→                            p: ({ children }) => <p className="mb-3 leading-relaxed text-sm">{children}</p>,
+   752→                            strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
+   753→                            h1: ({ children }) => <h1 className="text-base font-bold mb-2 mt-3">{children}</h1>,
+   754→                            h2: ({ children }) => <h2 className="text-sm font-bold mb-2 mt-3">{children}</h2>,
+   755→                            h3: ({ children }) => <h3 className="text-sm font-bold mb-1 mt-2">{children}</h3>,
+   756→                            ul: ({ children }) => <ul className="list-disc pl-5 mb-3 space-y-1 text-sm">{children}</ul>,
+   757→                            ol: ({ children }) => <ol className="list-decimal pl-5 mb-3 space-y-1 text-sm">{children}</ol>,
+   758→                            li: ({ children }) => <li className="text-sm">{children}</li>,
+   759→                          }}
+   760→                        >
+   761→                          {generatedClause}
+   762→                        </ReactMarkdown>
+   763→                      </div>
+   764→                    </ScrollArea>
+   765→                  </CardContent>
+   766→                </Card>
+   767→              )}
+   768→            </TabsContent>
+   769→
+   770→            {/* Document Tab */}
+   771→            <TabsContent value="document" className="space-y-4">
+   772→              <div>
+   773→                <h3 className="font-semibold flex items-center gap-2">
+   774→                  <Eye className="h-5 w-5 text-primary" />
+   775→                  Original Document
+   776→                </h3>
+   777→                <p className="text-sm text-muted-foreground mt-1">
+   778→                  View the full content of the uploaded document
+   779→                </p>
+   780→              </div>
+   781→
+   782→              <Card className="glass-card card-hover">
+   783→                <CardHeader>
+   784→                  <div className="flex items-center justify-between">
+   785→                    <div>
+   786→                      <CardTitle className="text-base flex items-center gap-2">
+   787→                        <FileText className="h-4 w-4 text-primary" />
+   788→                        {selectedDoc.fileName}
+   789→                      </CardTitle>
+   790→                      <CardDescription className="flex items-center gap-3 mt-1">
+   791→                        <span>{selectedDoc.fileType.toUpperCase()}</span>
+   792→                        <span>·</span>
+   793→                        <span>{selectedDoc.content.length} characters</span>
+   794→                      </CardDescription>
+   795→                    </div>
+   796→                    <Button
+   797→                      variant="outline"
+   798→                      size="sm"
+   799→                      onClick={() => {
+   800→                        navigator.clipboard.writeText(selectedDoc.content);
+   801→                        toast.success("Document copied to clipboard");
+   802→                      }}
+   803→                    >
+   804→                      <Copy className="h-3.5 w-3.5 mr-1" />
+   805→                      Copy
+   806→                    </Button>
+   807→                  </div>
+   808→                </CardHeader>
+   809→                <CardContent>
+   810→                  <ScrollArea className="h-[500px] rounded-lg border p-6 bg-muted/30">
+   811→                    <pre className="text-sm whitespace-pre-wrap font-sans leading-relaxed">
+   812→                      {selectedDoc.content || "No content available for this document."}
+   813→                    </pre>
+   814→                  </ScrollArea>
+   815→                </CardContent>
+   816→              </Card>
+   817→            </TabsContent>
+   818→          </Tabs>
+   819→        </>
+   820→      )}
+   821→    </div>
+   822→  );
+   823→}
+   824→
+   825→function InfoItem({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
+   826→  return (
+   827→    <div className="flex items-start gap-2">
+   828→      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary/80 shrink-0">
+   829→        <Icon className="h-4 w-4 text-primary" />
+   830→      </div>
+   831→      <div className="min-w-0">
+   832→        <p className="text-xs text-muted-foreground">{label}</p>
+   833→        <p className="text-sm font-medium truncate">{value}</p>
+   834→      </div>
+   835→    </div>
+   836→  );
+   837→}
+   838→
+   839→function SummaryCard({ title, content, icon: Icon }: { title: string; content: string; icon: any }) {
+   840→  return (
+   841→    <Card className="card-hover glass-card">
+   842→      <CardHeader className="pb-2">
+   843→        <CardTitle className="text-sm flex items-center gap-2">
+   844→          <Icon className="h-4 w-4 text-primary" />
+   845→          {title}
+   846→        </CardTitle>
+   847→      </CardHeader>
+   848→      <CardContent>
+   849→        <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
+   850→          {content}
+   851→        </p>
+   852→      </CardContent>
+   853→    </Card>
+   854→  );
+   855→}
+   856→

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence, useInView } from "framer-motion";
 import { useTheme } from "next-themes";
 import { useMounted } from "@/hooks/use-mounted";
 import {
@@ -37,6 +37,16 @@ import {
   Upload,
   Brain,
   FileSearch,
+  Gavel,
+  BookOpen,
+  Eye,
+  ChevronRight,
+  Monitor,
+  Activity,
+  Database,
+  Heart,
+  ArrowUpRight,
+  CircleDot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -277,6 +287,40 @@ const faqs = [
   },
 ];
 
+/* ───────── animated counter hook ───────── */
+function useCountUp(target: number, duration = 2000, startOnView = true) {
+  const [count, setCount] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { once: true });
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (!startOnView || !inView) return;
+    if (started.current) return;
+    started.current = true;
+    const startTime = performance.now();
+    const step = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCount(Math.floor(eased * target));
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, [inView, target, duration, startOnView]);
+
+  return { count, ref };
+}
+
+/* ───────── Section Divider ───────── */
+function SectionDivider() {
+  return (
+    <div className="flex items-center justify-center py-0">
+      <div className="h-px w-full max-w-7xl mx-auto bg-gradient-to-r from-transparent via-border to-transparent px-4 sm:px-6 lg:px-8" />
+    </div>
+  );
+}
+
 export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { theme, setTheme } = useTheme();
@@ -284,15 +328,20 @@ export function LandingPage() {
   const setView = useAppStore((s) => s.setView);
   const setAuthMode = useAppStore((s) => s.setAuthMode);
 
+  const lawyersCount = useCountUp(12000, 2500);
+  const contractsCount = useCountUp(50000, 2800);
+  const accuracyCount = useCountUp(98, 2000);
+  const timeCount = useCountUp(3, 1500);
+
   const startAuth = (mode: "login" | "signup") => {
     setAuthMode(mode);
     setView("auth");
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="min-h-screen flex flex-col bg-background scroll-smooth">
       {/* Navbar */}
-      <header className="sticky top-0 z-50 w-full border-b border-border/40 glass">
+      <header className="sticky top-0 z-50 w-full border-b border-border/40 glass-strong">
         <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
             <div className="flex items-center gap-2">
@@ -364,7 +413,7 @@ export function LandingPage() {
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="md:hidden overflow-hidden border-t border-border/40 glass"
+              className="md:hidden overflow-hidden border-t border-border/40 glass-strong"
             >
               <div className="px-4 py-4 space-y-1">
                 {navLinks.map((link) => (
@@ -399,34 +448,63 @@ export function LandingPage() {
       </header>
 
       <main className="flex-1">
-        {/* Hero Section */}
+        {/* ═══════════ Hero Section ═══════════ */}
         <section className="relative overflow-hidden mesh-bg">
-          <div className="absolute inset-0 grid-pattern opacity-[0.03]" />
-          {/* Animated background blobs */}
+          {/* Dot pattern overlay */}
+          <div className="absolute inset-0 dot-pattern opacity-[0.35]" />
+
+          {/* Animated organic blobs */}
+          <div className="absolute top-10 left-10 h-72 w-72 rounded-full bg-primary/15 blur-3xl animate-blob" />
+          <div className="absolute top-40 right-20 h-96 w-96 rounded-full bg-accent/10 blur-3xl animate-blob" style={{ animationDelay: "2s" }} />
+          <div className="absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-primary/10 blur-3xl animate-blob" style={{ animationDelay: "4s" }} />
+
+          {/* Floating decorative law icons */}
           <motion.div
-            animate={{
-              x: [0, 30, 0],
-              y: [0, -30, 0],
-            }}
-            transition={{
-              duration: 20,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-            className="absolute top-20 left-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
-          />
+            animate={{ y: [0, -15, 0], rotate: [0, 5, 0] }}
+            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute top-32 left-[8%] hidden lg:block"
+          >
+            <div className="glass rounded-2xl p-3 shadow-lg">
+              <Gavel className="h-6 w-6 text-primary/60" />
+            </div>
+          </motion.div>
           <motion.div
-            animate={{
-              x: [0, -40, 0],
-              y: [0, 40, 0],
-            }}
-            transition={{
-              duration: 25,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-            className="absolute bottom-20 right-10 h-96 w-96 rounded-full bg-accent/10 blur-3xl"
-          />
+            animate={{ y: [0, 12, 0], rotate: [0, -5, 0] }}
+            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+            className="absolute top-48 right-[8%] hidden lg:block"
+          >
+            <div className="glass rounded-2xl p-3 shadow-lg">
+              <BookOpen className="h-6 w-6 text-accent/60" />
+            </div>
+          </motion.div>
+          <motion.div
+            animate={{ y: [0, -10, 0], rotate: [0, 8, 0] }}
+            transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+            className="absolute bottom-32 left-[12%] hidden lg:block"
+          >
+            <div className="glass rounded-2xl p-3 shadow-lg">
+              <Scale className="h-6 w-6 text-primary/50" />
+            </div>
+          </motion.div>
+          <motion.div
+            animate={{ y: [0, 14, 0], rotate: [0, -8, 0] }}
+            transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+            className="absolute bottom-48 right-[15%] hidden lg:block"
+          >
+            <div className="glass rounded-2xl p-3 shadow-lg">
+              <ShieldCheck className="h-6 w-6 text-emerald-500/50" />
+            </div>
+          </motion.div>
+          <motion.div
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 3 }}
+            className="absolute top-72 left-[22%] hidden xl:block"
+          >
+            <div className="glass rounded-xl p-2 shadow-md">
+              <FileText className="h-4 w-4 text-amber-500/50" />
+            </div>
+          </motion.div>
+
           <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 lg:py-32 relative">
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               <motion.div
@@ -437,28 +515,32 @@ export function LandingPage() {
               >
                 <Badge
                   variant="secondary"
-                  className="mb-6 px-4 py-1.5 text-sm font-medium gap-2"
+                  className="mb-6 px-4 py-1.5 text-sm font-medium gap-2 animate-scale-in"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
                   Powered by Advanced Legal AI
+                  <span className="dot-pulse ml-1" />
                 </Badge>
+
                 <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance">
                   AI Legal Assistant for{" "}
-                  <span className="gradient-text">Smarter Contract Review</span>
+                  <span className="text-gradient-animated">Smarter Contract Review</span>
                 </h1>
+
                 <p className="mt-6 text-lg text-muted-foreground max-w-xl mx-auto lg:mx-0 text-balance">
                   Upload contracts, understand legal language, detect risks,
                   compare agreements, search previous cases and chat with your
                   legal documents using AI.
                 </p>
+
                 <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
                   <Button
                     size="lg"
                     onClick={() => startAuth("signup")}
-                    className="gradient-bg text-white hover:opacity-90 shadow-lg h-12 px-8 text-base"
+                    className="gradient-bg text-white hover:opacity-90 shadow-lg h-12 px-8 text-base group"
                   >
                     Get Started
-                    <ArrowRight className="ml-2 h-4 w-4" />
+                    <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </Button>
                   <Button
                     size="lg"
@@ -469,6 +551,7 @@ export function LandingPage() {
                     Watch Demo
                   </Button>
                 </div>
+
                 <div className="mt-8 flex items-center gap-6 justify-center lg:justify-start text-sm text-muted-foreground flex-wrap">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -483,6 +566,29 @@ export function LandingPage() {
                     Bank-grade security
                   </div>
                 </div>
+
+                {/* Social proof counter */}
+                <motion.div
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.6, delay: 0.8 }}
+                  className="mt-8 flex items-center gap-3 justify-center lg:justify-start"
+                >
+                  <div className="flex -space-x-2">
+                    {["P", "R", "A", "V", "M"].map((initial, idx) => (
+                      <div
+                        key={idx}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background gradient-bg text-white text-xs font-semibold"
+                      >
+                        {initial}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="text-sm">
+                    <span className="font-semibold text-foreground">Trusted by 12,000+</span>{" "}
+                    <span className="text-muted-foreground">lawyers worldwide</span>
+                  </div>
+                </motion.div>
               </motion.div>
 
               <motion.div
@@ -497,15 +603,16 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Trusted by / Stats */}
-        <section className="border-y border-border/40 bg-muted/30">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
+        {/* ═══════════ Trusted by / Stats ═══════════ */}
+        <section className="border-y border-border/40 bg-muted/30 relative overflow-hidden">
+          <div className="absolute inset-0 dot-pattern opacity-[0.15]" />
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 relative">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
               {[
-                { value: "50K+", label: "Contracts Analyzed" },
-                { value: "12K+", label: "Active Lawyers" },
-                { value: "98%", label: "Risk Detection Accuracy" },
-                { value: "3hr", label: "Average Time Saved" },
+                { value: contractsCount, suffix: "K+", label: "Contracts Analyzed", ref: contractsCount.ref },
+                { value: lawyersCount, suffix: "K+", label: "Active Lawyers", ref: lawyersCount.ref },
+                { value: accuracyCount, suffix: "%", label: "Risk Detection Accuracy", ref: accuracyCount.ref },
+                { value: timeCount, suffix: "hr", label: "Average Time Saved", ref: timeCount.ref },
               ].map((stat, i) => (
                 <motion.div
                   key={stat.label}
@@ -513,9 +620,10 @@ export function LandingPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.1 }}
+                  ref={stat.ref}
                 >
-                  <div className="text-3xl md:text-4xl font-bold gradient-text">
-                    {stat.value}
+                  <div className="text-3xl md:text-4xl font-bold text-gradient-animated">
+                    {stat.value.count}{stat.suffix}
                   </div>
                   <div className="mt-1 text-sm text-muted-foreground">
                     {stat.label}
@@ -526,9 +634,15 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Features */}
-        <section id="features" className="py-20 lg:py-28">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <SectionDivider />
+
+        {/* ═══════════ Features ═══════════ */}
+        <section id="features" className="py-20 lg:py-28 relative overflow-hidden">
+          {/* Subtle background decoration */}
+          <div className="absolute top-0 right-0 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
+          <div className="absolute bottom-0 left-0 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
+
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -552,17 +666,17 @@ export function LandingPage() {
               {features.map((feature, i) => (
                 <motion.div
                   key={feature.title}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 30 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.05 }}
-                  className="group relative p-6 rounded-2xl border border-border/60 bg-card hover:shadow-xl transition-all hover:-translate-y-1"
+                  viewport={{ once: true, margin: "-50px" }}
+                  transition={{ delay: i * 0.08, duration: 0.5 }}
+                  className="group relative p-6 rounded-2xl border border-border/60 bg-card card-hover card-glow"
                 >
                   <div
-                    className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${feature.color} opacity-0 group-hover:opacity-100 transition-opacity`}
+                    className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${feature.color} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}
                   />
                   <div className="relative">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl gradient-bg text-white shadow-lg mb-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl gradient-bg text-white shadow-lg mb-4 group-hover:animate-pulse">
                       <feature.icon className="h-6 w-6" />
                     </div>
                     <h3 className="text-lg font-semibold mb-2">
@@ -575,12 +689,34 @@ export function LandingPage() {
                 </motion.div>
               ))}
             </div>
+
+            {/* See all features button */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.5 }}
+              className="mt-12 text-center"
+            >
+              <Button
+                variant="outline"
+                size="lg"
+                className="group glass"
+                onClick={() => startAuth("signup")}
+              >
+                See all features
+                <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Button>
+            </motion.div>
           </div>
         </section>
 
-        {/* How it Works */}
-        <section id="how" className="py-20 lg:py-28 bg-muted/30">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <SectionDivider />
+
+        {/* ═══════════ How it Works ═══════════ */}
+        <section id="how" className="py-20 lg:py-28 bg-muted/30 relative overflow-hidden">
+          <div className="absolute inset-0 dot-pattern opacity-[0.12]" />
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -600,26 +736,50 @@ export function LandingPage() {
             </motion.div>
 
             <div className="grid md:grid-cols-3 gap-8 relative">
-              <div className="hidden md:block absolute top-12 left-[16%] right-[16%] h-0.5 bg-gradient-to-r from-primary/20 via-accent/20 to-primary/20" />
+              {/* Connecting line - desktop */}
+              <div className="hidden md:block absolute top-16 left-[16%] right-[16%] h-[2px]">
+                <div className="h-full w-full bg-gradient-to-r from-primary/30 via-accent/30 to-primary/30 relative">
+                  <motion.div
+                    initial={{ scaleX: 0 }}
+                    whileInView={{ scaleX: 1 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 1.2, delay: 0.3 }}
+                    className="absolute inset-0 bg-gradient-to-r from-primary/60 via-accent/60 to-primary/60 origin-left"
+                  />
+                </div>
+              </div>
+
+              {/* Connecting dots on the line */}
+              <div className="hidden md:block absolute top-[60px] left-[16%]">
+                <div className="h-3 w-3 rounded-full bg-primary shadow-lg shadow-primary/30" />
+              </div>
+              <div className="hidden md:block absolute top-[60px] left-1/2 -translate-x-1/2">
+                <div className="h-3 w-3 rounded-full bg-accent shadow-lg shadow-accent/30" />
+              </div>
+              <div className="hidden md:block absolute top-[60px] right-[16%]">
+                <div className="h-3 w-3 rounded-full bg-primary shadow-lg shadow-primary/30" />
+              </div>
+
               {steps.map((step, i) => (
                 <motion.div
                   key={step.step}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 30 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ delay: i * 0.15 }}
+                  transition={{ delay: i * 0.2, duration: 0.5 }}
                   className="relative text-center"
                 >
                   <div className="relative inline-flex">
-                    <div className="flex h-24 w-24 items-center justify-center rounded-2xl gradient-bg text-white shadow-xl mx-auto mb-6">
+                    <div className="flex h-24 w-24 items-center justify-center rounded-2xl gradient-bg text-white shadow-xl mx-auto mb-6 animate-pulse-glow">
                       <step.icon className="h-10 w-10" />
                     </div>
-                    <div className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full bg-background border-2 border-primary text-primary text-xs font-bold">
+                    {/* Gradient step number */}
+                    <div className="absolute -top-3 -right-3 flex h-10 w-10 items-center justify-center rounded-full gradient-bg text-white text-sm font-bold shadow-lg border-2 border-background">
                       {step.step}
                     </div>
                   </div>
                   <h3 className="text-xl font-semibold mb-2">{step.title}</h3>
-                  <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+                  <p className="text-sm text-muted-foreground max-w-xs mx-auto leading-relaxed">
                     {step.desc}
                   </p>
                 </motion.div>
@@ -628,8 +788,10 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Industries */}
-        <section id="industries" className="py-20 lg:py-28">
+        <SectionDivider />
+
+        {/* ═══════════ Industries ═══════════ */}
+        <section id="industries" className="py-20 lg:py-28 relative overflow-hidden">
           <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -657,7 +819,7 @@ export function LandingPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.05 }}
-                  className="flex items-center gap-4 p-5 rounded-xl border border-border/60 bg-card hover:shadow-md transition-all"
+                  className="flex items-center gap-4 p-5 rounded-xl border border-border/60 bg-card card-hover"
                 >
                   <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-secondary shrink-0">
                     <industry.icon className="h-6 w-6 text-primary" />
@@ -674,9 +836,12 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Pricing */}
-        <section id="pricing" className="py-20 lg:py-28 bg-muted/30">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <SectionDivider />
+
+        {/* ═══════════ Pricing ═══════════ */}
+        <section id="pricing" className="py-20 lg:py-28 bg-muted/30 relative overflow-hidden">
+          <div className="absolute inset-0 dot-pattern opacity-[0.1]" />
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -699,19 +864,19 @@ export function LandingPage() {
               {plans.map((plan, i) => (
                 <motion.div
                   key={plan.name}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 30 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  transition={{ delay: i * 0.1 }}
-                  className={`relative p-6 rounded-2xl border-2 bg-card ${
+                  transition={{ delay: i * 0.12, duration: 0.5 }}
+                  className={`relative p-6 rounded-2xl bg-card card-hover ${
                     plan.highlighted
-                      ? "border-primary shadow-2xl scale-105"
-                      : "border-border/60"
+                      ? "gradient-border scale-[1.03] md:scale-105"
+                      : "border border-border/60"
                   }`}
                 >
                   {plan.highlighted && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <Badge className="gradient-bg text-white px-4 py-1">
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
+                      <Badge className="gradient-bg text-white px-4 py-1 badge-pulse">
                         Most Popular
                       </Badge>
                     </div>
@@ -752,9 +917,13 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Testimonials */}
-        <section className="py-20 lg:py-28">
-          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <SectionDivider />
+
+        {/* ═══════════ Testimonials ═══════════ */}
+        <section className="py-20 lg:py-28 relative overflow-hidden">
+          <div className="absolute top-0 left-1/4 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
+
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -778,12 +947,18 @@ export function LandingPage() {
               {testimonials.map((testimonial, i) => (
                 <motion.div
                   key={testimonial.name}
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 25 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.05 }}
-                  className="p-6 rounded-2xl border border-border/60 bg-card hover:shadow-lg transition-all"
+                  viewport={{ once: true, margin: "-40px" }}
+                  transition={{ delay: i * 0.08, duration: 0.5 }}
+                  className="p-6 rounded-2xl border border-border/60 bg-card/80 backdrop-blur-sm card-hover card-glow relative"
                 >
+                  {/* Quote decoration */}
+                  <div className="absolute top-4 right-4 text-primary/10">
+                    <Quote className="h-10 w-10" />
+                  </div>
+
+                  {/* Star rating */}
                   <div className="flex gap-1 mb-4">
                     {Array.from({ length: testimonial.rating }).map((_, idx) => (
                       <Star
@@ -792,11 +967,13 @@ export function LandingPage() {
                       />
                     ))}
                   </div>
-                  <p className="text-sm leading-relaxed mb-4">
+
+                  <p className="text-sm leading-relaxed mb-4 relative z-10">
                     &ldquo;{testimonial.content}&rdquo;
                   </p>
+
                   <div className="flex items-center gap-3 pt-4 border-t border-border/40">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full gradient-bg text-white text-sm font-semibold">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full gradient-bg text-white text-sm font-semibold shadow-md">
                       {testimonial.name.charAt(0)}
                     </div>
                     <div>
@@ -814,9 +991,11 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" className="py-20 lg:py-28 bg-muted/30">
-          <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+        <SectionDivider />
+
+        {/* ═══════════ FAQ ═══════════ */}
+        <section id="faq" className="py-20 lg:py-28 bg-muted/30 relative overflow-hidden">
+          <div className="container mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 relative">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -834,29 +1013,40 @@ export function LandingPage() {
 
             <Accordion type="single" collapsible className="space-y-3">
               {faqs.map((faq, i) => (
-                <div
+                <motion.div
                   key={i}
-                  className="rounded-xl border border-border/60 bg-card overflow-hidden"
+                  initial={{ opacity: 0, y: 10 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.05 }}
+                  className="rounded-xl border border-border/60 bg-card overflow-hidden card-hover"
                 >
                   <AccordionItem
                     value={`item-${i}`}
                     className="border-0"
                   >
-                    <AccordionTrigger className="px-6 py-4 hover:no-underline text-left font-medium">
-                      {faq.q}
+                    <AccordionTrigger className="px-6 py-4 hover:no-underline text-left font-medium hover:bg-muted/50 transition-colors">
+                      <span className="flex items-center gap-3">
+                        <CircleDot className="h-4 w-4 text-primary/60 shrink-0" />
+                        {faq.q}
+                      </span>
                     </AccordionTrigger>
                     <AccordionContent className="px-6 pb-4 text-muted-foreground leading-relaxed">
-                      {faq.a}
+                      <div className="pl-7 border-l-2 border-primary/20 ml-0.5">
+                        {faq.a}
+                      </div>
                     </AccordionContent>
                   </AccordionItem>
-                </div>
+                </motion.div>
               ))}
             </Accordion>
           </div>
         </section>
 
-        {/* CTA */}
-        <section className="py-20 lg:py-28">
+        <SectionDivider />
+
+        {/* ═══════════ CTA ═══════════ */}
+        <section className="py-20 lg:py-28 relative overflow-hidden">
           <div className="container mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -864,7 +1054,48 @@ export function LandingPage() {
               viewport={{ once: true }}
               className="relative overflow-hidden rounded-3xl gradient-bg p-12 lg:p-16 text-center text-white"
             >
+              {/* Animated gradient background */}
+              <div className="absolute inset-0 animate-gradient" style={{ backgroundSize: "200% 200%" }} />
               <div className="absolute inset-0 grid-pattern opacity-10" />
+
+              {/* Floating decorative elements inside CTA */}
+              <motion.div
+                animate={{ y: [0, -12, 0], rotate: [0, 8, 0] }}
+                transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+                className="absolute top-8 left-8 hidden sm:block"
+              >
+                <div className="rounded-xl bg-white/10 p-2.5 backdrop-blur-sm">
+                  <Scale className="h-5 w-5 text-white/60" />
+                </div>
+              </motion.div>
+              <motion.div
+                animate={{ y: [0, 10, 0], rotate: [0, -8, 0] }}
+                transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+                className="absolute bottom-8 right-8 hidden sm:block"
+              >
+                <div className="rounded-xl bg-white/10 p-2.5 backdrop-blur-sm">
+                  <Gavel className="h-5 w-5 text-white/60" />
+                </div>
+              </motion.div>
+              <motion.div
+                animate={{ y: [0, -8, 0] }}
+                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut", delay: 2 }}
+                className="absolute top-12 right-20 hidden md:block"
+              >
+                <div className="rounded-lg bg-white/10 p-2 backdrop-blur-sm">
+                  <ShieldCheck className="h-4 w-4 text-white/50" />
+                </div>
+              </motion.div>
+              <motion.div
+                animate={{ y: [0, 8, 0] }}
+                transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
+                className="absolute bottom-12 left-20 hidden md:block"
+              >
+                <div className="rounded-lg bg-white/10 p-2 backdrop-blur-sm">
+                  <Sparkles className="h-4 w-4 text-white/50" />
+                </div>
+              </motion.div>
+
               <div className="relative">
                 <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
                   Start reviewing contracts smarter today
@@ -876,11 +1107,14 @@ export function LandingPage() {
                 <Button
                   size="lg"
                   onClick={() => startAuth("signup")}
-                  className="mt-8 bg-white text-primary hover:bg-white/90 h-12 px-8 text-base shadow-xl"
+                  className="mt-8 bg-white text-primary hover:bg-white/90 h-12 px-8 text-base shadow-xl group"
                 >
                   Get Started Free
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </Button>
+                <p className="mt-4 text-sm text-white/60">
+                  No credit card required · Free forever plan · Cancel anytime
+                </p>
               </div>
             </motion.div>
           </div>
@@ -966,18 +1200,46 @@ export function LandingPage() {
 function HeroIllustration() {
   return (
     <div className="relative">
-      {/* Main glass card */}
-      <div className="relative glass rounded-3xl p-6 shadow-2xl">
+      {/* Main glass card - Dashboard preview mockup */}
+      <div className="relative glass-card rounded-3xl p-6 shadow-2xl">
+        {/* Browser chrome */}
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <div className="h-3 w-3 rounded-full bg-red-400" />
             <div className="h-3 w-3 rounded-full bg-amber-400" />
             <div className="h-3 w-3 rounded-full bg-emerald-400" />
           </div>
+          <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-muted/50 text-xs text-muted-foreground">
+            <Monitor className="h-3 w-3" />
+            lexai.app/dashboard
+          </div>
           <Badge variant="secondary" className="text-xs">
             <FileText className="h-3 w-3 mr-1" />
             NDA_Agreement.pdf
           </Badge>
+        </div>
+
+        {/* Mini dashboard header */}
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-border/30">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg gradient-bg">
+              <FileText className="h-3.5 w-3.5 text-white" />
+            </div>
+            <div>
+              <div className="text-xs font-semibold">Contract Analysis</div>
+              <div className="text-[10px] text-muted-foreground">NDA_Agreement.pdf</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge className="text-[10px] px-2 py-0.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
+              <CheckCircle2 className="h-2.5 w-2.5 mr-0.5" />
+              Complete
+            </Badge>
+            <Badge variant="outline" className="text-[10px] px-2 py-0.5">
+              <Activity className="h-2.5 w-2.5 mr-0.5" />
+              Score: Medium
+            </Badge>
+          </div>
         </div>
 
         {/* Document preview */}
@@ -1026,13 +1288,29 @@ function HeroIllustration() {
             </div>
           </div>
         </div>
+
+        {/* Mini stats bar */}
+        <div className="mt-4 pt-3 border-t border-border/30 grid grid-cols-3 gap-2">
+          <div className="text-center p-2 rounded-lg bg-muted/30">
+            <div className="text-xs font-bold text-primary">12</div>
+            <div className="text-[9px] text-muted-foreground">Clauses</div>
+          </div>
+          <div className="text-center p-2 rounded-lg bg-muted/30">
+            <div className="text-xs font-bold text-red-500">3</div>
+            <div className="text-[9px] text-muted-foreground">Risks</div>
+          </div>
+          <div className="text-center p-2 rounded-lg bg-muted/30">
+            <div className="text-xs font-bold text-emerald-500">Medium</div>
+            <div className="text-[9px] text-muted-foreground">Score</div>
+          </div>
+        </div>
       </div>
 
-      {/* Floating badges */}
+      {/* Floating badges - enhanced with more variety */}
       <motion.div
         animate={{ y: [0, -10, 0] }}
         transition={{ duration: 3, repeat: Infinity }}
-        className="absolute -top-4 -right-4 glass rounded-2xl p-3 shadow-xl"
+        className="absolute -top-4 -right-4 glass-card rounded-2xl p-3 shadow-xl"
       >
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-emerald-500" />
@@ -1046,7 +1324,7 @@ function HeroIllustration() {
       <motion.div
         animate={{ y: [0, 10, 0] }}
         transition={{ duration: 3, repeat: Infinity, delay: 1 }}
-        className="absolute -bottom-4 -left-4 glass rounded-2xl p-3 shadow-xl"
+        className="absolute -bottom-4 -left-4 glass-card rounded-2xl p-3 shadow-xl"
       >
         <div className="flex items-center gap-2">
           <Zap className="h-5 w-5 text-amber-500" />
@@ -1054,6 +1332,28 @@ function HeroIllustration() {
             <div className="text-xs font-semibold">AI Powered</div>
             <div className="text-[10px] text-muted-foreground">Instant</div>
           </div>
+        </div>
+      </motion.div>
+
+      <motion.div
+        animate={{ y: [0, -8, 0], x: [0, 5, 0] }}
+        transition={{ duration: 4, repeat: Infinity, delay: 1.5 }}
+        className="absolute top-1/2 -right-6 glass-card rounded-xl p-2.5 shadow-lg hidden sm:block"
+      >
+        <div className="flex items-center gap-1.5">
+          <Database className="h-4 w-4 text-primary" />
+          <div className="text-[10px] font-semibold">50K+</div>
+        </div>
+      </motion.div>
+
+      <motion.div
+        animate={{ y: [0, 8, 0], x: [0, -5, 0] }}
+        transition={{ duration: 4.5, repeat: Infinity, delay: 0.5 }}
+        className="absolute top-1/4 -left-6 glass-card rounded-xl p-2.5 shadow-lg hidden sm:block"
+      >
+        <div className="flex items-center gap-1.5">
+          <Heart className="h-4 w-4 text-red-400" />
+          <div className="text-[10px] font-semibold">98%</div>
         </div>
       </motion.div>
     </div>

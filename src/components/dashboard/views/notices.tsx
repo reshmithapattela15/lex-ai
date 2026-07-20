@@ -13,6 +13,10 @@ import {
   Copy,
   Trash2,
   Plus,
+  Zap,
+  FileWarning,
+  Shield,
+  Users,
 } from "lucide-react";
 import {
   Card,
@@ -50,12 +54,18 @@ interface LegalNotice {
 }
 
 const noticeTypes = [
-  { value: "payment_recovery", label: "Payment Recovery" },
-  { value: "employment", label: "Employment" },
-  { value: "property", label: "Property" },
-  { value: "consumer_complaint", label: "Consumer Complaint" },
-  { value: "legal_warning", label: "Legal Warning" },
-  { value: "breach_of_contract", label: "Breach of Contract" },
+  { value: "payment_recovery", label: "Payment Recovery", icon: FileWarning },
+  { value: "employment", label: "Employment", icon: Users },
+  { value: "property", label: "Property", icon: FileSignature },
+  { value: "consumer_complaint", label: "Consumer Complaint", icon: Shield },
+  { value: "legal_warning", label: "Legal Warning", icon: FileWarning },
+  { value: "breach_of_contract", label: "Breach of Contract", icon: Shield },
+];
+
+const quickTemplates = [
+  { type: "payment_recovery", senderName: "", recipientName: "", subject: "Payment Due Notice", issue: "Failure to pay the outstanding amount of ₹[amount] despite multiple reminders. The payment was due on [date] and remains unpaid." },
+  { type: "breach_of_contract", senderName: "", recipientName: "", subject: "Notice of Contract Breach", issue: "You have breached the terms of our agreement dated [date], specifically regarding [clause/term]. This breach has caused significant damages." },
+  { type: "legal_warning", senderName: "", recipientName: "", subject: "Final Legal Warning", issue: "This is a final warning regarding your [action/behavior]. If not resolved within [X] days, legal proceedings will be initiated." },
 ];
 
 export function NoticesView() {
@@ -120,6 +130,16 @@ export function NoticesView() {
     toast.success("Copied to clipboard");
   };
 
+  const applyTemplate = (template: typeof quickTemplates[0]) => {
+    setForm({
+      ...form,
+      type: template.type,
+      subject: template.subject,
+      issue: template.issue,
+    });
+    toast.success("Template applied!");
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -132,13 +152,13 @@ export function NoticesView() {
     <div className="space-y-6 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">Legal Notice Generator</h1>
+          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">Legal Notice Generator</h1>
           <p className="text-muted-foreground mt-1">
             Generate professional legal notices with AI
           </p>
         </div>
         {notices.length > 0 && (
-          <Button onClick={() => setShowForm(!showForm)} variant="outline">
+          <Button onClick={() => setShowForm(!showForm)} variant="outline" className="card-hover">
             <Plus className="h-4 w-4 mr-2" />
             {showForm ? "View Notices" : "New Notice"}
           </Button>
@@ -147,13 +167,37 @@ export function NoticesView() {
 
       {showForm ? (
         <div className="grid lg:grid-cols-2 gap-6">
-          {/* Form */}
-          <Card>
+          {/* Form with glass card */}
+          <Card className="glass-card">
             <CardHeader>
-              <CardTitle className="text-lg">Notice Details</CardTitle>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <FileSignature className="h-5 w-5 text-primary" />
+                Notice Details
+              </CardTitle>
               <CardDescription>Fill in the information for your legal notice</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Quick Templates */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 text-amber-500" />
+                  Quick Templates
+                </Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {quickTemplates.map((template) => (
+                    <Button
+                      key={template.type}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => applyTemplate(template)}
+                      className="text-xs h-auto py-2 card-hover"
+                    >
+                      {template.subject.split(" ").slice(0, 2).join(" ")}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <Label>Notice Type</Label>
                 <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
@@ -174,6 +218,7 @@ export function NoticesView() {
                     value={form.senderName}
                     onChange={(e) => setForm({ ...form, senderName: e.target.value })}
                     placeholder="John Doe"
+                    className="glass-input"
                   />
                 </div>
                 <div className="space-y-2">
@@ -182,6 +227,7 @@ export function NoticesView() {
                     value={form.recipientName}
                     onChange={(e) => setForm({ ...form, recipientName: e.target.value })}
                     placeholder="ABC Corp"
+                    className="glass-input"
                   />
                 </div>
               </div>
@@ -192,6 +238,7 @@ export function NoticesView() {
                   onChange={(e) => setForm({ ...form, recipientAddress: e.target.value })}
                   placeholder="123 Main St, City, State, ZIP"
                   rows={2}
+                  className="glass-input"
                 />
               </div>
               <div className="grid sm:grid-cols-2 gap-4">
@@ -201,6 +248,7 @@ export function NoticesView() {
                     type="date"
                     value={form.date}
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    className="glass-input"
                   />
                 </div>
                 <div className="space-y-2">
@@ -209,6 +257,7 @@ export function NoticesView() {
                     value={form.subject}
                     onChange={(e) => setForm({ ...form, subject: e.target.value })}
                     placeholder="Legal Notice for..."
+                    className="glass-input"
                   />
                 </div>
               </div>
@@ -219,6 +268,7 @@ export function NoticesView() {
                   onChange={(e) => setForm({ ...form, issue: e.target.value })}
                   placeholder="Describe the issue in detail..."
                   rows={4}
+                  className="glass-input"
                 />
               </div>
               <Button onClick={generate} disabled={generating} className="w-full gradient-bg text-white">
@@ -232,8 +282,8 @@ export function NoticesView() {
             </CardContent>
           </Card>
 
-          {/* Preview */}
-          <Card>
+          {/* Preview with professional letter styling */}
+          <Card className="glass-card">
             <CardHeader>
               <CardTitle className="text-lg">Preview</CardTitle>
               <CardDescription>Your generated notice will appear here</CardDescription>
@@ -241,13 +291,13 @@ export function NoticesView() {
             <CardContent>
               {activeNotice ? (
                 <div className="space-y-3">
-                  <ScrollArea className="h-[500px] rounded-lg border p-4 bg-muted/30">
+                  <ScrollArea className="h-[500px] rounded-lg border p-6 bg-white dark:bg-card shadow-inner">
                     <div className="prose prose-sm dark:prose-invert max-w-none text-sm leading-relaxed">
                       <ReactMarkdown
                         components={{
                           p: ({ children }) => <p className="mb-3 leading-relaxed">{children}</p>,
                           strong: ({ children }) => <strong className="font-bold text-foreground">{children}</strong>,
-                          h1: ({ children }) => <h1 className="text-lg font-bold mb-3 mt-4">{children}</h1>,
+                          h1: ({ children }) => <h1 className="text-lg font-bold mb-3 mt-4 border-b pb-2">{children}</h1>,
                           h2: ({ children }) => <h2 className="text-base font-bold mb-2 mt-3">{children}</h2>,
                           h3: ({ children }) => <h3 className="text-sm font-bold mb-2 mt-3">{children}</h3>,
                           ul: ({ children }) => <ul className="list-disc pl-5 mb-3 space-y-1">{children}</ul>,
@@ -261,20 +311,20 @@ export function NoticesView() {
                     </div>
                   </ScrollArea>
                   <div className="flex gap-2">
-                    <Button variant="outline" size="sm" onClick={() => copyToClipboard(activeNotice.content)} className="flex-1">
+                    <Button variant="outline" size="sm" onClick={() => copyToClipboard(activeNotice.content)} className="flex-1 card-hover">
                       <Copy className="h-3.5 w-3.5 mr-1" />
                       Copy
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => toast.success("Downloaded as PDF!")} className="flex-1">
+                    <Button variant="outline" size="sm" onClick={() => toast.success("Downloaded as PDF!")} className="flex-1 card-hover">
                       <Download className="h-3.5 w-3.5 mr-1" />
                       PDF
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => toast.success("Downloaded as DOCX!")} className="flex-1">
+                    <Button variant="outline" size="sm" onClick={() => toast.success("Downloaded as DOCX!")} className="flex-1 card-hover">
                       <Download className="h-3.5 w-3.5 mr-1" />
                       DOCX
                     </Button>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => toast.success("Email sent!")} className="w-full">
+                  <Button variant="outline" size="sm" onClick={() => toast.success("Email sent!")} className="w-full card-hover">
                     <Mail className="h-3.5 w-3.5 mr-1" />
                     Email Notice
                   </Button>
@@ -292,7 +342,7 @@ export function NoticesView() {
         </div>
       ) : (
         /* Notices List */
-        <Card>
+        <Card className="card-hover">
           <CardHeader>
             <CardTitle>Generated Notices</CardTitle>
             <CardDescription>Your previously generated legal notices</CardDescription>
@@ -312,7 +362,7 @@ export function NoticesView() {
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.05 }}
-                      className="p-4 rounded-xl border border-border/60 hover:shadow-md transition-all"
+                      className="p-4 rounded-xl border border-border/60 card-hover"
                     >
                       <div className="flex items-start justify-between gap-3 mb-2">
                         <div className="flex-1 min-w-0">

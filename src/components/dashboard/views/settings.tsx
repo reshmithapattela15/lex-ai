@@ -14,6 +14,11 @@ import {
   Save,
   User,
   ShieldAlert,
+  Lock,
+  Zap,
+  Palette,
+  Languages,
+  Database,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import {
@@ -48,6 +53,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAppStore } from "@/lib/store";
 import { toast } from "sonner";
+
+const proFeatures = [
+  { name: "Unlimited Document Analysis", icon: Database },
+  { name: "Priority AI Processing", icon: Zap },
+  { name: "Advanced Risk Models", icon: ShieldAlert },
+  { name: "Team Collaboration", icon: User },
+  { name: "Custom Clause Templates", icon: Languages },
+  { name: "API Access", icon: Key },
+];
 
 export function SettingsView() {
   const { theme, setTheme } = useTheme();
@@ -120,17 +134,19 @@ export function SettingsView() {
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
       <div>
-        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">Settings</h1>
+        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">Settings</h1>
         <p className="text-muted-foreground mt-1">
           Manage your preferences and account settings
         </p>
       </div>
 
       {/* Appearance */}
-      <Card>
+      <Card className="card-hover">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <SettingsIcon className="h-5 w-5 text-primary" />
+          <CardTitle className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-warm text-white shrink-0">
+              <Palette className="h-4 w-4" />
+            </div>
             Appearance
           </CardTitle>
           <CardDescription>Customize how LexAI looks</CardDescription>
@@ -151,6 +167,7 @@ export function SettingsView() {
                 variant={theme === "light" ? "default" : "outline"}
                 size="sm"
                 onClick={() => { setTheme("light"); setSettings({ ...settings, theme: "light" }); }}
+                className={theme === "light" ? "gradient-bg text-white shadow-sm" : ""}
               >
                 <Sun className="h-3.5 w-3.5 mr-1" />
                 Light
@@ -159,6 +176,7 @@ export function SettingsView() {
                 variant={theme === "dark" ? "default" : "outline"}
                 size="sm"
                 onClick={() => { setTheme("dark"); setSettings({ ...settings, theme: "dark" }); }}
+                className={theme === "dark" ? "gradient-bg text-white shadow-sm" : ""}
               >
                 <Moon className="h-3.5 w-3.5 mr-1" />
                 Dark
@@ -193,53 +211,44 @@ export function SettingsView() {
       </Card>
 
       {/* Notifications */}
-      <Card>
+      <Card className="card-hover">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bell className="h-5 w-5 text-primary" />
+          <CardTitle className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-cool text-white shrink-0">
+              <Bell className="h-4 w-4" />
+            </div>
             Notifications
           </CardTitle>
           <CardDescription>Manage your notification preferences</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <Label>Push Notifications</Label>
-              <p className="text-xs text-muted-foreground">Receive in-app notifications</p>
+          {[
+            { key: "notificationsEnabled", label: "Push Notifications", desc: "Receive in-app notifications" },
+            { key: "emailAlerts", label: "Email Alerts", desc: "Get notified via email" },
+            { key: "expiryAlerts", label: "Contract Expiry Alerts", desc: "Remind about expiring contracts" },
+          ].map((item) => (
+            <div key={item.key} className="flex items-center justify-between">
+              <div>
+                <Label>{item.label}</Label>
+                <p className="text-xs text-muted-foreground">{item.desc}</p>
+              </div>
+              <Switch
+                checked={(settings as any)[item.key]}
+                onCheckedChange={(v) => setSettings({ ...settings, [item.key]: v })}
+                className="data-[state=checked]:bg-primary"
+              />
             </div>
-            <Switch
-              checked={settings.notificationsEnabled}
-              onCheckedChange={(v) => setSettings({ ...settings, notificationsEnabled: v })}
-            />
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <Label>Email Alerts</Label>
-              <p className="text-xs text-muted-foreground">Get notified via email</p>
-            </div>
-            <Switch
-              checked={settings.emailAlerts}
-              onCheckedChange={(v) => setSettings({ ...settings, emailAlerts: v })}
-            />
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <Label>Contract Expiry Alerts</Label>
-              <p className="text-xs text-muted-foreground">Remind about expiring contracts</p>
-            </div>
-            <Switch
-              checked={settings.expiryAlerts}
-              onCheckedChange={(v) => setSettings({ ...settings, expiryAlerts: v })}
-            />
-          </div>
+          ))}
         </CardContent>
       </Card>
 
       {/* API Keys */}
-      <Card>
+      <Card className="card-hover">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Key className="h-5 w-5 text-primary" />
+          <CardTitle className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-sunset text-white shrink-0">
+              <Key className="h-4 w-4" />
+            </div>
             API Keys
           </CardTitle>
           <CardDescription>Manage your integration API keys</CardDescription>
@@ -252,6 +261,7 @@ export function SettingsView() {
               value={settings.apiKeys}
               onChange={(e) => setSettings({ ...settings, apiKeys: e.target.value })}
               placeholder="sk-..."
+              className="glass-input"
             />
             <p className="text-xs text-muted-foreground">
               Your API keys are encrypted and stored securely
@@ -260,11 +270,49 @@ export function SettingsView() {
         </CardContent>
       </Card>
 
-      {/* Account */}
-      <Card>
+      {/* Pro Features */}
+      <Card className="card-hover gradient-border">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <User className="h-5 w-5 text-primary" />
+          <CardTitle className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-bg text-white shrink-0">
+              <Zap className="h-4 w-4" />
+            </div>
+            Pro Features
+          </CardTitle>
+          <CardDescription>Upgrade to unlock all features</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {proFeatures.map((feature, i) => (
+              <motion.div
+                key={feature.name}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.05 }}
+                className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 opacity-60"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary shrink-0">
+                  <feature.icon className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <span className="text-sm">{feature.name}</span>
+                <Lock className="h-3.5 w-3.5 text-muted-foreground ml-auto shrink-0" />
+              </motion.div>
+            ))}
+          </div>
+          <Button className="w-full mt-4 gradient-bg text-white" onClick={() => toast.info("Upgrade flow would open here.")}>
+            <Zap className="h-4 w-4 mr-2" />
+            Upgrade to Pro
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Account */}
+      <Card className="card-hover">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary shrink-0">
+              <User className="h-4 w-4 text-primary" />
+            </div>
             Account
           </CardTitle>
           <CardDescription>Manage your account</CardDescription>
@@ -315,12 +363,12 @@ export function SettingsView() {
         </CardContent>
       </Card>
 
-      {/* Save Button */}
+      {/* Save Button with gradient */}
       <div className="flex justify-end gap-3">
-        <Button variant="outline" onClick={loadSettings}>
+        <Button variant="outline" onClick={loadSettings} className="card-hover">
           Reset
         </Button>
-        <Button onClick={save} disabled={saving} className="gradient-bg text-white">
+        <Button onClick={save} disabled={saving} className="gradient-bg text-white shadow-lg shadow-primary/20 min-w-[140px]">
           {saving ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (

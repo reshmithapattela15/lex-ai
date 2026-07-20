@@ -27,6 +27,10 @@ import {
   TrendingUp,
   Moon,
   Sun,
+  Crown,
+  Sparkles,
+  Languages,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -70,7 +74,9 @@ const navSections: { title: string; items: NavItem[] }[] = [
     title: "Legal Tools",
     items: [
       { id: "cases", label: "Case Law Search", icon: Search },
+      { id: "dictionary", label: "Legal Dictionary", icon: BookOpen },
       { id: "notices", label: "Legal Notices", icon: FileSignature },
+      { id: "translate", label: "Translation", icon: Languages },
       { id: "insights", label: "AI Insights", icon: TrendingUp },
       { id: "history", label: "History", icon: History },
     ],
@@ -93,6 +99,7 @@ interface SidebarProps {
 export function DashboardSidebar({ collapsed, onToggle, onNavigate }: SidebarProps) {
   const { dashboardView, setDashboardView } = useAppStore();
   const [unreadNotifs, setUnreadNotifs] = useState(3);
+  const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
   return (
     <div
@@ -103,13 +110,17 @@ export function DashboardSidebar({ collapsed, onToggle, onNavigate }: SidebarPro
       {/* Logo */}
       <div className="flex h-16 items-center justify-between px-4 border-b border-border/40 shrink-0">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl gradient-bg shadow-lg shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl gradient-bg shadow-lg shrink-0 animate-pulse-glow">
             <Scale className="h-5 w-5 text-white" />
           </div>
           {!collapsed && (
-            <span className="text-lg font-bold tracking-tight whitespace-nowrap">
-              Lex<span className="text-primary">AI</span>
-            </span>
+            <motion.span
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="text-lg font-bold tracking-tight whitespace-nowrap"
+            >
+              Lex<span className="gradient-text">AI</span>
+            </motion.span>
           )}
         </div>
         {!collapsed && (
@@ -142,17 +153,42 @@ export function DashboardSidebar({ collapsed, onToggle, onNavigate }: SidebarPro
                     setDashboardView(item.id);
                     onNavigate();
                   }}
-                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                  onMouseEnter={() => setHoveredItem(item.id)}
+                  onMouseLeave={() => setHoveredItem(null)}
+                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
                     isActive
-                      ? "gradient-bg text-white shadow-md"
-                      : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                      ? "gradient-bg text-white shadow-md shadow-primary/20"
+                      : "text-muted-foreground hover:text-foreground"
                   } ${collapsed ? "justify-center" : ""}`}
                   title={collapsed ? item.label : undefined}
                 >
-                  <item.icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span className="flex-1 text-left">{item.label}</span>}
+                  {/* Hover background slide effect */}
+                  {!isActive && (
+                    <motion.div
+                      className="absolute inset-0 rounded-xl bg-accent/50"
+                      initial={false}
+                      animate={{
+                        opacity: hoveredItem === item.id ? 1 : 0,
+                        scaleX: hoveredItem === item.id ? 1 : 0.8,
+                      }}
+                      transition={{ duration: 0.2 }}
+                      style={{ originX: 0 }}
+                    />
+                  )}
+                  {/* Active indicator bar */}
+                  {isActive && (
+                    <motion.div
+                      layoutId="activeIndicator"
+                      className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-r-full bg-white/80"
+                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    />
+                  )}
+                  <item.icon className={`h-4 w-4 shrink-0 relative z-10 ${isActive ? "text-white" : ""}`} />
+                  {!collapsed && (
+                    <span className="flex-1 text-left relative z-10">{item.label}</span>
+                  )}
                   {!collapsed && item.badge && (
-                    <Badge variant="secondary" className="text-xs">
+                    <Badge variant="secondary" className="text-xs relative z-10">
                       {item.badge}
                     </Badge>
                   )}
@@ -168,19 +204,40 @@ export function DashboardSidebar({ collapsed, onToggle, onNavigate }: SidebarPro
         ))}
       </nav>
 
+      {/* User status indicator */}
+      {!collapsed && (
+        <div className="px-3 pb-2">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-accent/30">
+            <div className="dot-pulse" />
+            <span className="text-xs text-muted-foreground">AI Online</span>
+          </div>
+        </div>
+      )}
+
       {/* Upgrade card */}
       {!collapsed && (
         <div className="p-3">
-          <div className="relative overflow-hidden rounded-xl gradient-bg p-4 text-white">
+          <div className="relative overflow-hidden rounded-xl gradient-bg p-4 text-white animate-gradient" style={{ backgroundSize: "200% 200%" }}>
             <div className="absolute inset-0 grid-pattern opacity-10" />
+            {/* Floating sparkle decoration */}
+            <motion.div
+              animate={{ y: [-3, 3, -3], rotate: [0, 10, -10, 0] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute top-2 right-2"
+            >
+              <Sparkles className="h-5 w-5 text-white/30" />
+            </motion.div>
             <div className="relative">
-              <p className="text-sm font-semibold">Upgrade to Pro</p>
+              <div className="flex items-center gap-2 mb-1">
+                <Crown className="h-4 w-4" />
+                <p className="text-sm font-semibold">Upgrade to Pro</p>
+              </div>
               <p className="text-xs text-white/80 mt-1">
                 Unlock unlimited documents & advanced AI features
               </p>
               <Button
                 size="sm"
-                className="mt-3 w-full bg-white text-primary hover:bg-white/90"
+                className="mt-3 w-full bg-white text-primary hover:bg-white/90 shadow-lg"
                 onClick={() => toast.info("Upgrade flow would open here.")}
               >
                 Upgrade Now
@@ -282,7 +339,7 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
   const userInitial = userInfo?.name?.charAt(0) || userInfo?.email?.charAt(0) || "U";
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/40 glass px-4 lg:px-6">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/40 glass-strong px-4 lg:px-6">
       <Button
         variant="ghost"
         size="icon"
@@ -296,7 +353,7 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
       <Button
         variant="outline"
         onClick={() => useAppStore.getState().setCommandOpen(true)}
-        className="w-full max-w-md justify-start text-muted-foreground h-9"
+        className="w-full max-w-md justify-start text-muted-foreground h-9 glass-input"
       >
         <Search className="h-4 w-4 mr-2" />
         <span className="flex-1 text-left">Search documents, cases, chats...</span>
@@ -327,7 +384,7 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
           <Button variant="ghost" size="icon" className="relative rounded-lg">
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500 badge-pulse" />
             )}
           </Button>
         </DropdownMenuTrigger>
@@ -335,7 +392,7 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
           <DropdownMenuLabel className="flex items-center justify-between">
             <span>Notifications</span>
             {unreadCount > 0 && (
-              <Badge className="gradient-bg text-white text-xs">
+              <Badge className="gradient-bg text-white text-xs badge-pulse">
                 {unreadCount} new
               </Badge>
             )}
@@ -397,7 +454,7 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="relative h-9 w-9 rounded-full">
-            <Avatar className="h-9 w-9">
+            <Avatar className="h-9 w-9 ring-2 ring-primary/20 ring-offset-2 ring-offset-background">
               <AvatarFallback className="gradient-bg text-white text-sm font-semibold">
                 {userInitial.toUpperCase()}
               </AvatarFallback>

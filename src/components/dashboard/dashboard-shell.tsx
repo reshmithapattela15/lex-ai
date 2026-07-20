@@ -15,7 +15,9 @@ import { ReviewView } from "@/components/dashboard/views/review";
 import { RiskView } from "@/components/dashboard/views/risk";
 import { CompareView } from "@/components/dashboard/views/compare";
 import { CasesView } from "@/components/dashboard/views/cases";
+import { DictionaryView } from "@/components/dashboard/views/dictionary";
 import { NoticesView } from "@/components/dashboard/views/notices";
+import { TranslateView } from "@/components/dashboard/views/translate";
 import { InsightsView } from "@/components/dashboard/views/insights";
 import { HistoryView } from "@/components/dashboard/views/history";
 import { SettingsView } from "@/components/dashboard/views/settings";
@@ -43,8 +45,12 @@ export function DashboardShell() {
         return <CompareView />;
       case "cases":
         return <CasesView />;
+      case "dictionary":
+        return <DictionaryView />;
       case "notices":
         return <NoticesView />;
+      case "translate":
+        return <TranslateView />;
       case "insights":
         return <InsightsView />;
       case "history":

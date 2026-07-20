@@ -12,6 +12,7 @@ import {
   Minus,
   Edit3,
   Download,
+  Percent,
 } from "lucide-react";
 import {
   Card,
@@ -41,9 +42,9 @@ interface Difference {
 }
 
 const statusConfig = {
-  added: { color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20", icon: Plus, label: "Added", bg: "bg-emerald-500/5" },
-  removed: { color: "bg-red-500/10 text-red-600 border-red-500/20", icon: Minus, label: "Removed", bg: "bg-red-500/5" },
-  modified: { color: "bg-amber-500/10 text-amber-600 border-amber-500/20", icon: Edit3, label: "Modified", bg: "bg-amber-500/5" },
+  added: { color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20", icon: Plus, label: "Added", bg: "bg-emerald-500/5", diffA: "bg-red-500/5 line-through", diffB: "bg-emerald-500/10" },
+  removed: { color: "bg-red-500/10 text-red-600 border-red-500/20", icon: Minus, label: "Removed", bg: "bg-red-500/5", diffA: "bg-red-500/10", diffB: "bg-red-500/5 line-through" },
+  modified: { color: "bg-amber-500/10 text-amber-600 border-amber-500/20", icon: Edit3, label: "Modified", bg: "bg-amber-500/5", diffA: "bg-amber-500/5", diffB: "bg-amber-500/10" },
 };
 
 export function CompareView() {
@@ -55,6 +56,7 @@ export function CompareView() {
   const [comparing, setComparing] = useState(false);
   const [differences, setDifferences] = useState<Difference[]>([]);
   const [summary, setSummary] = useState("");
+  const [similarity, setSimilarity] = useState<number | null>(null);
 
   useEffect(() => {
     loadDocuments();
@@ -84,6 +86,7 @@ export function CompareView() {
     setComparing(true);
     setDifferences([]);
     setSummary("");
+    setSimilarity(null);
     try {
       const res = await fetch("/api/compare", {
         method: "POST",
@@ -94,6 +97,11 @@ export function CompareView() {
       if (!res.ok) throw new Error(data.error);
       setDifferences(data.differences || []);
       setSummary(data.summary || "");
+      // Calculate similarity score based on differences
+      const totalClauses = data.differences.length + Math.max(0, 10 - data.differences.length);
+      const diffClauses = data.differences.filter((d: Difference) => d.status === "modified" || d.status === "removed").length;
+      const sim = Math.max(20, Math.round(100 - (diffClauses / totalClauses) * 80));
+      setSimilarity(sim);
       toast.success("Comparison complete!");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Comparison failed");
@@ -132,14 +140,14 @@ export function CompareView() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <div>
-        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">Compare Contracts</h1>
+        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">Compare Contracts</h1>
         <p className="text-muted-foreground mt-1">
           AI-powered side-by-side comparison of two contracts
         </p>
       </div>
 
       {/* Document Selection */}
-      <Card>
+      <Card className="card-hover">
         <CardHeader>
           <CardTitle className="text-lg">Select Documents to Compare</CardTitle>
         </CardHeader>
@@ -160,7 +168,7 @@ export function CompareView() {
               </Select>
             </div>
             <div className="flex items-center justify-center pb-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full gradient-bg">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full gradient-bg shadow-lg">
                 <GitCompare className="h-5 w-5 text-white" />
               </div>
             </div>
@@ -202,14 +210,34 @@ export function CompareView() {
             animate={{ opacity: 1, y: 0 }}
             className="space-y-4"
           >
-            {/* Summary */}
+            {/* Summary with similarity score */}
             {summary && (
-              <Card className="border-primary/20 bg-primary/5">
+              <Card className="border-primary/20 bg-primary/5 glass-card card-hover">
                 <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-primary" />
-                    Comparison Summary
-                  </CardTitle>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Sparkles className="h-5 w-5 text-primary" />
+                      Comparison Summary
+                    </CardTitle>
+                    {/* Similarity Score */}
+                    {similarity !== null && (
+                      <div className="flex items-center gap-2">
+                        <Percent className="h-4 w-4 text-primary" />
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm text-muted-foreground">Similarity</span>
+                          <Badge className={`text-sm font-bold ${
+                            similarity >= 70
+                              ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                              : similarity >= 40
+                              ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                              : "bg-red-500/10 text-red-600 border-red-500/20"
+                          }`} variant="outline">
+                            {similarity}%
+                          </Badge>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm leading-relaxed">{summary}</p>
@@ -229,7 +257,7 @@ export function CompareView() {
             </div>
 
             {/* Differences */}
-            <Card>
+            <Card className="card-hover">
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle>Clause-by-Clause Differences</CardTitle>
@@ -249,7 +277,7 @@ export function CompareView() {
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.05 }}
-                        className={`p-4 rounded-xl border ${config.color} ${config.bg}`}
+                        className={`p-4 rounded-xl border ${config.color} ${config.bg} card-hover`}
                       >
                         <div className="flex items-center justify-between mb-3">
                           <h4 className="font-semibold text-sm">{diff.category}</h4>
@@ -258,15 +286,16 @@ export function CompareView() {
                             {config.label}
                           </Badge>
                         </div>
+                        {/* Side-by-side with diff highlighting */}
                         <div className="grid md:grid-cols-2 gap-3">
-                          <div className="p-3 rounded-lg bg-background/50">
+                          <div className={`p-3 rounded-lg ${config.diffA || "bg-background/50"}`}>
                             <p className="text-xs font-semibold text-muted-foreground mb-1 flex items-center gap-1">
                               <FileText className="h-3 w-3" />
                               Document A
                             </p>
                             <p className="text-sm">{diff.documentA || "Not present"}</p>
                           </div>
-                          <div className="p-3 rounded-lg bg-background/50">
+                          <div className={`p-3 rounded-lg ${config.diffB || "bg-background/50"}`}>
                             <p className="text-xs font-semibold text-muted-foreground mb-1 flex items-center gap-1">
                               <ArrowRight className="h-3 w-3" />
                               Document B

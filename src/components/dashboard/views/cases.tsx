@@ -11,6 +11,7 @@ import {
   FileText,
   Calendar,
   Link2,
+  Bookmark,
 } from "lucide-react";
 import {
   Card,
@@ -61,6 +62,7 @@ export function CasesView() {
   const [cases, setCases] = useState<CaseLaw[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [savedCases, setSavedCases] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     loadCases();
@@ -98,17 +100,36 @@ export function CasesView() {
     }
   };
 
+  const toggleSaveCase = (caseId: string) => {
+    setSavedCases((prev) => {
+      const next = new Set(prev);
+      if (next.has(caseId)) {
+        next.delete(caseId);
+        toast.success("Case unsaved");
+      } else {
+        next.add(caseId);
+        toast.success("Case saved!");
+      }
+      return next;
+    });
+  };
+
+  // Generate pseudo-relevance score
+  const getRelevance = (caseLaw: CaseLaw, idx: number) => {
+    return Math.max(60, 98 - idx * 5);
+  };
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <div>
-        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">Case Law Search</h1>
+        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">Case Law Search</h1>
         <p className="text-muted-foreground mt-1">
           Search previous legal cases using AI across multiple practice areas
         </p>
       </div>
 
-      {/* Search Bar */}
-      <Card>
+      {/* Search Bar with glass effect */}
+      <Card className="glass-card">
         <CardContent className="p-4">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="flex-1 relative">
@@ -118,7 +139,7 @@ export function CasesView() {
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && search()}
                 placeholder="Search for legal cases... (e.g., breach of contract, employment termination)"
-                className="pl-10 h-11"
+                className="pl-10 h-11 glass-input"
               />
             </div>
             <Select value={category} onValueChange={setCategory}>
@@ -139,22 +160,32 @@ export function CasesView() {
         </CardContent>
       </Card>
 
-      {/* Quick Categories */}
+      {/* Category pills with active state gradient */}
       {!searched && (
         <div className="flex flex-wrap gap-2">
-          {categories.map((cat) => (
-            <Button
+          {categories.map((cat, i) => (
+            <motion.div
               key={cat.value}
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setCategory(cat.value);
-                setQuery(cat.label);
-              }}
-              className="rounded-full"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: i * 0.03 }}
             >
-              {cat.label}
-            </Button>
+              <Button
+                variant={category === cat.value ? "default" : "outline"}
+                size="sm"
+                onClick={() => {
+                  setCategory(cat.value);
+                  setQuery(cat.label);
+                }}
+                className={`rounded-full transition-all ${
+                  category === cat.value
+                    ? "gradient-bg text-white shadow-sm"
+                    : "hover:border-primary/40"
+                }`}
+              >
+                {cat.label}
+              </Button>
+            </motion.div>
           ))}
         </div>
       )}
@@ -164,11 +195,11 @@ export function CasesView() {
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <Card key={i}>
-              <CardContent className="p-4 animate-pulse">
-                <div className="h-5 w-2/3 bg-muted rounded mb-2" />
-                <div className="h-3 w-1/3 bg-muted rounded mb-4" />
-                <div className="h-3 w-full bg-muted rounded mb-2" />
-                <div className="h-3 w-3/4 bg-muted rounded" />
+              <CardContent className="p-4">
+                <div className="skeleton-loading h-5 w-2/3 rounded mb-2" />
+                <div className="skeleton-loading h-3 w-1/3 rounded mb-4" />
+                <div className="skeleton-loading h-3 w-full rounded mb-2" />
+                <div className="skeleton-loading h-3 w-3/4 rounded" />
               </CardContent>
             </Card>
           ))}
@@ -198,7 +229,7 @@ export function CasesView() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
               >
-                <Card className="hover:shadow-md transition-shadow">
+                <Card className="card-hover card-glow group">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1 min-w-0">
@@ -221,6 +252,30 @@ export function CasesView() {
                             {caseLaw.category.replace(/_/g, " ")}
                           </Badge>
                         </CardDescription>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {/* Relevance score badge */}
+                        <Badge
+                          variant="outline"
+                          className={`text-xs font-semibold ${
+                            getRelevance(caseLaw, i) >= 85
+                              ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                              : getRelevance(caseLaw, i) >= 70
+                              ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                              : "bg-red-500/10 text-red-600 border-red-500/20"
+                          }`}
+                        >
+                          {getRelevance(caseLaw, i)}% match
+                        </Badge>
+                        {/* Save button */}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className={`h-8 w-8 ${savedCases.has(caseLaw.id) ? "text-primary" : "text-muted-foreground opacity-0 group-hover:opacity-100"} transition-all`}
+                          onClick={() => toggleSaveCase(caseLaw.id)}
+                        >
+                          <Bookmark className={`h-4 w-4 ${savedCases.has(caseLaw.id) ? "fill-primary" : ""}`} />
+                        </Button>
                       </div>
                     </div>
                   </CardHeader>

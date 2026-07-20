@@ -17,6 +17,8 @@ import {
   Scale,
   Gavel,
   Loader2,
+  BookOpen,
+  Languages,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -43,7 +45,9 @@ const commands: {
   { id: "risk", label: "Risk Detection", icon: ShieldAlert, group: "Navigation" },
   { id: "compare", label: "Compare Contracts", icon: GitCompare, group: "Navigation" },
   { id: "cases", label: "Case Law Search", icon: Search, group: "Legal Tools" },
+  { id: "dictionary", label: "Legal Dictionary", icon: BookOpen, group: "Legal Tools" },
   { id: "notices", label: "Legal Notices", icon: FileSignature, group: "Legal Tools" },
+  { id: "translate", label: "Translation", icon: Languages, group: "Legal Tools" },
   { id: "insights", label: "AI Insights", icon: TrendingUp, group: "Legal Tools" },
   { id: "history", label: "History", icon: History, group: "Account" },
   { id: "settings", label: "Settings", icon: Settings, group: "Account" },

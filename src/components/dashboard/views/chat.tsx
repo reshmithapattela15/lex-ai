@@ -16,6 +16,10 @@ import {
   Mic,
   MicOff,
   Volume2,
+  ThumbsUp,
+  ThumbsDown,
+  RefreshCw,
+  Clock,
 } from "lucide-react";
 import {
   Card,
@@ -38,6 +42,7 @@ interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
+  timestamp?: Date;
 }
 
 interface Chat {
@@ -65,6 +70,7 @@ export function ChatView() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, "up" | "down">>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -116,6 +122,7 @@ export function ChatView() {
             id: m.id,
             role: m.role,
             content: m.content,
+            timestamp: m.createdAt ? new Date(m.createdAt) : undefined,
           }))
         );
       }
@@ -132,6 +139,7 @@ export function ChatView() {
       id: Date.now().toString(),
       role: "user",
       content: messageText,
+      timestamp: new Date(),
     };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -155,6 +163,7 @@ export function ChatView() {
         id: Date.now().toString() + "a",
         role: "assistant",
         content: data.response,
+        timestamp: new Date(),
       };
       setMessages((prev) => [...prev, assistantMsg]);
 
@@ -168,6 +177,24 @@ export function ChatView() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const regenerateResponse = async () => {
+    // Find the last user message
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
+    if (!lastUserMsg) return;
+
+    // Remove last assistant message
+    setMessages((prev) => {
+      const lastAssistantIdx = [...prev].reverse().findIndex((m) => m.role === "assistant");
+      if (lastAssistantIdx >= 0) {
+        return prev.slice(0, prev.length - lastAssistantIdx - 1);
+      }
+      return prev;
+    });
+
+    // Re-send the last user message
+    setTimeout(() => sendMessage(lastUserMsg.content), 100);
   };
 
   const startRecording = async () => {
@@ -247,10 +274,15 @@ export function ChatView() {
     window.speechSynthesis.speak(utterance);
   };
 
+  const formatTimestamp = (date?: Date) => {
+    if (!date) return "";
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
+
   return (
     <div className="flex h-[calc(100vh-8rem)] gap-4 max-w-7xl mx-auto">
       {/* Chat sidebar */}
-      <Card className="hidden lg:flex w-64 flex-col shrink-0">
+      <Card className="hidden lg:flex w-64 flex-col shrink-0 glass-card">
         <CardContent className="p-3 flex-1 flex flex-col">
           <Button
             onClick={startNewChat}
@@ -270,9 +302,9 @@ export function ChatView() {
                 <button
                   key={chat.id}
                   onClick={() => loadChat(chat.id)}
-                  className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-left transition-colors ${
+                  className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left transition-all card-hover ${
                     activeChat === chat.id
-                      ? "bg-accent text-foreground"
+                      ? "bg-accent text-foreground shadow-sm"
                       : "text-muted-foreground hover:bg-accent/50"
                   }`}
                 >
@@ -286,16 +318,17 @@ export function ChatView() {
       </Card>
 
       {/* Main chat area */}
-      <Card className="flex-1 flex flex-col min-h-0">
+      <Card className="flex-1 flex flex-col min-h-0 glass-card">
         {/* Chat header */}
         <div className="flex items-center justify-between p-4 border-b border-border/40">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg gradient-bg shrink-0">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg gradient-bg shrink-0 animate-pulse-glow">
               <Bot className="h-4 w-4 text-white" />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold truncate">AI Legal Chat</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <span className="dot-pulse" style={{ width: 6, height: 6 }} />
                 Ask questions about your documents
               </p>
             </div>
@@ -319,28 +352,34 @@ export function ChatView() {
         {/* Messages */}
         <ScrollArea className="flex-1 p-4">
           {messages.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center py-12">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl gradient-bg shadow-lg mb-4">
+            <div className="h-full flex flex-col items-center justify-center text-center py-12 animate-scale-in">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl gradient-bg shadow-lg mb-4 animate-pulse-glow">
                 <Sparkles className="h-8 w-8 text-white" />
               </div>
-              <h3 className="text-lg font-semibold mb-2">
+              <h3 className="text-lg font-semibold mb-2 gradient-text">
                 Chat with your documents
               </h3>
               <p className="text-sm text-muted-foreground mb-6 max-w-md">
                 Ask questions about your contracts and get AI-powered answers
                 grounded in your uploaded documents.
               </p>
-              <div className="grid sm:grid-cols-2 gap-2 max-w-md w-full">
-                {suggestedQuestions.map((q) => (
-                  <Button
+              <div className="grid sm:grid-cols-2 gap-3 max-w-md w-full">
+                {suggestedQuestions.map((q, i) => (
+                  <motion.div
                     key={q}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => sendMessage(q)}
-                    className="justify-start text-left h-auto py-2"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.08 }}
                   >
-                    {q}
-                  </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => sendMessage(q)}
+                      className="justify-start text-left h-auto py-2.5 w-full card-hover hover:border-primary/40 group"
+                    >
+                      <span className="text-muted-foreground group-hover:text-primary transition-colors">{q}</span>
+                    </Button>
+                  </motion.div>
                 ))}
               </div>
             </div>
@@ -371,7 +410,7 @@ export function ChatView() {
                       className={`flex-1 max-w-[80%] rounded-2xl p-3 ${
                         msg.role === "user"
                           ? "bg-primary text-primary-foreground"
-                          : "bg-muted"
+                          : "bg-muted/80 backdrop-blur-sm border border-border/40"
                       }`}
                     >
                       {msg.role === "assistant" ? (
@@ -391,16 +430,67 @@ export function ChatView() {
                               {msg.content}
                             </ReactMarkdown>
                           </div>
-                          <button
-                            onClick={() => speakText(msg.content, msg.id)}
-                            className="mt-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
-                          >
-                            <Volume2 className={`h-3 w-3 ${speakingId === msg.id ? "text-primary animate-pulse" : ""}`} />
-                            {speakingId === msg.id ? "Stop" : "Listen"}
-                          </button>
+                          {/* Timestamp */}
+                          {msg.timestamp && (
+                            <div className="flex items-center gap-1 mt-2 text-[10px] text-muted-foreground/60">
+                              <Clock className="h-2.5 w-2.5" />
+                              {formatTimestamp(msg.timestamp)}
+                            </div>
+                          )}
+                          {/* Action buttons row */}
+                          <div className="flex items-center gap-1 mt-2 pt-2 border-t border-border/20">
+                            <button
+                              onClick={() => speakText(msg.content, msg.id)}
+                              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors px-1.5 py-1 rounded-md hover:bg-accent/50"
+                            >
+                              <Volume2 className={`h-3 w-3 ${speakingId === msg.id ? "text-primary animate-pulse" : ""}`} />
+                              {speakingId === msg.id ? "Stop" : "Listen"}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setFeedbackMap((prev) => ({ ...prev, [msg.id]: prev[msg.id] === "up" ? undefined : "up" }));
+                                if (feedbackMap[msg.id] !== "up") toast.success("Thanks for your feedback!");
+                              }}
+                              className={`p-1 rounded-md transition-colors ${
+                                feedbackMap[msg.id] === "up"
+                                  ? "text-emerald-500 bg-emerald-500/10"
+                                  : "text-muted-foreground hover:text-emerald-500 hover:bg-accent/50"
+                              }`}
+                            >
+                              <ThumbsUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setFeedbackMap((prev) => ({ ...prev, [msg.id]: prev[msg.id] === "down" ? undefined : "down" }));
+                                if (feedbackMap[msg.id] !== "down") toast.success("Thanks for your feedback!");
+                              }}
+                              className={`p-1 rounded-md transition-colors ${
+                                feedbackMap[msg.id] === "down"
+                                  ? "text-red-500 bg-red-500/10"
+                                  : "text-muted-foreground hover:text-red-500 hover:bg-accent/50"
+                              }`}
+                            >
+                              <ThumbsDown className="h-3 w-3" />
+                            </button>
+                            <button
+                              onClick={regenerateResponse}
+                              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors px-1.5 py-1 rounded-md hover:bg-accent/50 ml-auto"
+                            >
+                              <RefreshCw className="h-3 w-3" />
+                              Regenerate
+                            </button>
+                          </div>
                         </div>
                       ) : (
-                        <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                        <div>
+                          <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                          {msg.timestamp && (
+                            <div className="flex items-center gap-1 mt-2 text-[10px] text-primary-foreground/60 justify-end">
+                              <Clock className="h-2.5 w-2.5" />
+                              {formatTimestamp(msg.timestamp)}
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   </motion.div>
@@ -411,20 +501,21 @@ export function ChatView() {
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg gradient-bg shrink-0">
                     <Bot className="h-4 w-4 text-white" />
                   </div>
-                  <div className="flex-1 rounded-2xl p-3 bg-muted">
-                    <div className="flex gap-1">
+                  <div className="flex-1 max-w-[80%] rounded-2xl p-4 bg-muted/80 backdrop-blur-sm border border-border/40">
+                    <div className="flex items-center gap-1.5">
                       {[0, 1, 2].map((i) => (
                         <motion.div
                           key={i}
-                          animate={{ y: [0, -5, 0] }}
+                          animate={{ y: [0, -6, 0], opacity: [0.4, 1, 0.4] }}
                           transition={{
-                            duration: 0.6,
+                            duration: 0.8,
                             repeat: Infinity,
-                            delay: i * 0.1,
+                            delay: i * 0.15,
                           }}
-                          className="h-2 w-2 rounded-full bg-muted-foreground/50"
+                          className="h-2.5 w-2.5 rounded-full gradient-bg"
                         />
                       ))}
+                      <span className="text-xs text-muted-foreground ml-2">AI is thinking...</span>
                     </div>
                   </div>
                 </div>
@@ -448,7 +539,7 @@ export function ChatView() {
                   }
                 }}
                 placeholder="Ask a question about your document..."
-                className="w-full resize-none rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary min-h-[44px] max-h-32"
+                className="w-full resize-none rounded-xl border border-border bg-background/80 backdrop-blur-sm px-4 py-2.5 text-sm input-focus-ring min-h-[44px] max-h-32"
                 rows={1}
               />
             </div>
