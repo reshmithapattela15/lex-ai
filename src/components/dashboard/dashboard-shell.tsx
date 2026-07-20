@@ -37,6 +37,8 @@ const VersionsView = dynamic(() => import("@/components/dashboard/views/versions
 const HelpView = dynamic(() => import("@/components/dashboard/views/help").then(m => ({ default: m.HelpView })), { ssr: false });
 const ComplianceView = dynamic(() => import("@/components/dashboard/views/compliance").then(m => ({ default: m.ComplianceView })), { ssr: false });
 const SummarizerView = dynamic(() => import("@/components/dashboard/views/summarizer").then(m => ({ default: m.SummarizerView })), { ssr: false });
+const OnboardingView = dynamic(() => import("@/components/dashboard/views/onboarding").then(m => ({ default: m.OnboardingView })), { ssr: false });
+const AnalyticsView = dynamic(() => import("@/components/dashboard/views/analytics").then(m => ({ default: m.AnalyticsView })), { ssr: false });
 
 export function DashboardShell() {
   const [collapsed, setCollapsed] = useState(false);
@@ -77,6 +79,8 @@ export function DashboardShell() {
         return <InsightsView />;
       case "compliance":
         return <ComplianceView />;
+      case "analytics":
+        return <AnalyticsView />;
       case "history":
         return <HistoryView />;
       case "bookmarks":
@@ -93,6 +97,8 @@ export function DashboardShell() {
         return <BillingView />;
       case "help":
         return <HelpView />;
+      case "onboarding":
+        return <OnboardingView />;
       case "profile":
         return <ProfileView />;
       default:

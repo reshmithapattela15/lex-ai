@@ -26,6 +26,8 @@ import {
   GitBranch,
   ShieldCheck,
   FileSearch,
+  Rocket,
+  BarChart3,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -59,9 +61,11 @@ const commands: {
   { id: "templates", label: "Templates", icon: FileStack, group: "Legal Tools" },
   { id: "summarizer", label: "AI Summarizer", icon: FileSearch, group: "Legal Tools" },
   { id: "compliance", label: "Compliance Check", icon: ShieldCheck, group: "Legal Tools" },
-  { id: "insights", label: "AI Insights", icon: TrendingUp, group: "Legal Tools" },
+  { id: "insights", label: "AI Insights", icon: TrendingUp, group: "Insights" },
+  { id: "analytics", label: "Analytics Dashboard", icon: BarChart3, group: "Insights" },
   { id: "history", label: "History", icon: History, group: "Account" },
   { id: "bookmarks", label: "Bookmarks", icon: Bookmark, group: "Legal Tools" },
+  { id: "onboarding", label: "Getting Started Wizard", icon: Rocket, group: "Account" },
   { id: "settings", label: "Settings", icon: Settings, group: "Account" },
   { id: "billing", label: "Billing", icon: CreditCard, group: "Account" },
   { id: "help", label: "Help Center", icon: HelpCircle, group: "Account" },

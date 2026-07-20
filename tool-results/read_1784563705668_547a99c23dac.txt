@@ -1,0 +1,1017 @@
+     1→"use client";
+     2→
+     3→import { useEffect, useState, useCallback } from "react";
+     4→import { motion, AnimatePresence } from "framer-motion";
+     5→import {
+     6→  FileText,
+     7→  ShieldCheck,
+     8→  ShieldAlert,
+     9→  MessageSquare,
+    10→  Clock,
+    11→  ArrowUpRight,
+    12→  FileWarning,
+    13→  CheckCircle2,
+    14→  Upload as UploadIcon,
+    15→  GitCompare,
+    16→  Activity,
+    17→  AlertTriangle,
+    18→  Lightbulb,
+    19→  Search,
+    20→  FileSignature,
+    21→  Calendar,
+    22→  Eye,
+    23→  Sparkles,
+    24→  RefreshCw,
+    25→  X,
+    26→  Command,
+    27→  TrendingUp,
+    28→  TrendingDown,
+    29→} from "lucide-react";
+    30→import {
+    31→  Card,
+    32→  CardContent,
+    33→  CardDescription,
+    34→  CardHeader,
+    35→  CardTitle,
+    36→} from "@/components/ui/card";
+    37→import { Button } from "@/components/ui/button";
+    38→import { Badge } from "@/components/ui/badge";
+    39→import {
+    40→  ResponsiveContainer,
+    41→  AreaChart,
+    42→  Area,
+    43→  XAxis,
+    44→  YAxis,
+    45→  Tooltip,
+    46→  CartesianGrid,
+    47→  PieChart,
+    48→  Pie,
+    49→  Cell,
+    50→  BarChart,
+    51→  Bar,
+    52→} from "recharts";
+    53→import { useAppStore } from "@/lib/store";
+    54→
+    55→const stats = [
+    56→  {
+    57→    label: "Total Documents",
+    58→    value: 24,
+    59→    change: "+12%",
+    60→    icon: FileText,
+    61→    color: "from-amber-500 to-orange-500",
+    62→    goal: 30,
+    63→    trend: "up" as const,
+    64→  },
+    65→  {
+    66→    label: "Contracts Reviewed",
+    67→    value: 18,
+    68→    change: "+8%",
+    69→    icon: ShieldCheck,
+    70→    color: "from-emerald-500 to-green-500",
+    71→    goal: 25,
+    72→    trend: "up" as const,
+    73→  },
+    74→  {
+    75→    label: "Risks Found",
+    76→    value: 47,
+    77→    change: "+23%",
+    78→    icon: ShieldAlert,
+    79→    color: "from-red-500 to-rose-500",
+    80→    goal: 50,
+    81→    trend: "up" as const,
+    82→  },
+    83→  {
+    84→    label: "AI Chats",
+    85→    value: 156,
+    86→    change: "+45%",
+    87→    icon: MessageSquare,
+    88→    color: "from-teal-500 to-emerald-500",
+    89→    goal: 200,
+    90→    trend: "up" as const,
+    91→  },
+    92→  {
+    93→    label: "Time Saved",
+    94→    value: 32,
+    95→    suffix: "h",
+    96→    change: "+15%",
+    97→    icon: Clock,
+    98→    color: "from-amber-500 to-yellow-500",
+    99→    goal: 40,
+   100→    trend: "up" as const,
+   101→  },
+   102→];
+   103→
+   104→const quickActions = [
+   105→  { icon: UploadIcon, label: "Upload Document", view: "upload" as const, color: "from-amber-500 to-orange-500" },
+   106→  { icon: MessageSquare, label: "AI Chat", view: "chat" as const, color: "from-teal-500 to-emerald-500" },
+   107→  { icon: ShieldAlert, label: "Risk Scan", view: "risk" as const, color: "from-red-500 to-rose-500" },
+   108→  { icon: GitCompare, label: "Compare", view: "compare" as const, color: "from-amber-500 to-yellow-500" },
+   109→  { icon: FileSignature, label: "Legal Notice", view: "notices" as const, color: "from-stone-500 to-amber-500" },
+   110→  { icon: Search, label: "Case Search", view: "cases" as const, color: "from-orange-500 to-red-500" },
+   111→];
+   112→
+   113→const fallbackExpiringContracts = [
+   114→  { name: "Service Agreement - ABC Corp", expiryDate: "2025-02-15", daysLeft: 12, status: "urgent" as const },
+   115→  { name: "NDA - XYZ Ltd", expiryDate: "2025-03-01", daysLeft: 26, status: "warning" as const },
+   116→  { name: "Employment Contract - J. Smith", expiryDate: "2025-04-10", daysLeft: 66, status: "normal" as const },
+   117→  { name: "Lease Agreement - Office Space", expiryDate: "2025-05-20", daysLeft: 106, status: "safe" as const },
+   118→];
+   119→
+   120→const activityData = [
+   121→  { name: "Mon", docs: 4, risks: 8, chats: 12 },
+   122→  { name: "Tue", docs: 6, risks: 12, chats: 18 },
+   123→  { name: "Wed", docs: 3, risks: 6, chats: 9 },
+   124→  { name: "Thu", docs: 8, risks: 15, chats: 22 },
+   125→  { name: "Fri", docs: 5, risks: 9, chats: 16 },
+   126→  { name: "Sat", docs: 2, risks: 3, chats: 7 },
+   127→  { name: "Sun", docs: 4, risks: 7, chats: 11 },
+   128→];
+   129→
+   130→const riskDistribution = [
+   131→  { name: "Low", value: 28, color: "#10b981" },
+   132→  { name: "Medium", value: 12, color: "#f59e0b" },
+   133→  { name: "High", value: 5, color: "#ef4444" },
+   134→  { name: "Critical", value: 2, color: "#7c2d12" },
+   135→];
+   136→
+   137→const documentTypeData = [
+   138→  { name: "NDA", count: 8, fill: "#8b4513" },
+   139→  { name: "Employment", count: 5, fill: "#a0522d" },
+   140→  { name: "Service", count: 4, fill: "#cd853f" },
+   141→  { name: "Lease", count: 3, fill: "#deb887" },
+   142→  { name: "Partnership", count: 2, fill: "#10b981" },
+   143→];
+   144→
+   145→const recentActivity = [
+   146→  {
+   147→    type: "upload",
+   148→    title: "NDA_Agreement.pdf",
+   149→    desc: "Uploaded and analyzed",
+   150→    time: "2 minutes ago",
+   151→    icon: UploadIcon,
+   152→    color: "text-amber-500",
+   153→  },
+   154→  {
+   155→    type: "risk",
+   156→    title: "High risk detected",
+   157→    desc: "Service_Agreement.docx - Unlimited liability",
+   158→    time: "1 hour ago",
+   159→    icon: FileWarning,
+   160→    color: "text-red-500",
+   161→  },
+   162→  {
+   163→    type: "review",
+   164→    title: "Contract review complete",
+   165→    desc: "Employment_Contract.pdf - 12 clauses explained",
+   166→    time: "3 hours ago",
+   167→    icon: CheckCircle2,
+   168→    color: "text-emerald-500",
+   169→  },
+   170→  {
+   171→    type: "comparison",
+   172→    title: "Contracts compared",
+   173→    desc: "Vendor_Agreement_v1 vs v2",
+   174→    time: "5 hours ago",
+   175→    icon: GitCompare,
+   176→    color: "text-amber-500",
+   177→  },
+   178→  {
+   179→    type: "chat",
+   180→    title: "AI Chat started",
+   181→    desc: "Asked about payment terms in Lease.pdf",
+   182→    time: "Yesterday",
+   183→    icon: MessageSquare,
+   184→    color: "text-teal-500",
+   185→  },
+   186→];
+   187→
+   188→const recentUploads = [
+   189→  { name: "NDA_Agreement.pdf", type: "NDA", size: "245 KB", risk: "Low", date: "2m ago" },
+   190→  { name: "Service_Agreement.docx", type: "Service", size: "180 KB", risk: "High", date: "1h ago" },
+   191→  { name: "Employment_Contract.pdf", type: "Employment", size: "320 KB", risk: "Medium", date: "3h ago" },
+   192→  { name: "Vendor_Terms.txt", type: "Terms", size: "45 KB", risk: "Low", date: "5h ago" },
+   193→];
+   194→
+   195→const legalTip = "Always include a force majeure clause in your contracts to protect against unforeseen circumstances that prevent fulfillment of obligations.";
+   196→
+   197→const liveActivityFeed = [
+   198→  "NDA_Agreement.pdf was analyzed 2m ago",
+   199→  "Risk detected in Service_Agreement.docx",
+   200→  "Contract review completed for Employment_Contract.pdf",
+   201→  "Vendor_Agreement_v1 vs v2 compared",
+   202→  "New clause suggestion generated",
+   203→  "Lease Agreement uploaded",
+   204→];
+   205→
+   206→const keyboardShortcuts = [
+   207→  { keys: "⌘K", label: "Search" },
+   208→  { keys: "⌘N", label: "New Chat" },
+   209→  { keys: "⌘U", label: "Upload" },
+   210→];
+   211→
+   212→function getExpiryStatusConfig(status: "urgent" | "warning" | "normal" | "safe") {
+   213→  switch (status) {
+   214→    case "urgent":
+   215→      return { color: "text-red-600 dark:text-red-400", bg: "bg-red-500/10", border: "border-red-500/20", barColor: "bg-red-500", badgeClass: "bg-red-500/10 text-red-600 border-red-500/20 dark:text-red-400", label: "Urgent" };
+   216→    case "warning":
+   217→      return { color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20", barColor: "bg-amber-500", badgeClass: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400", label: "Warning" };
+   218→    case "normal":
+   219→      return { color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20", barColor: "bg-amber-400", badgeClass: "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400", label: "Normal" };
+   220→    case "safe":
+   221→      return { color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20", barColor: "bg-emerald-500", badgeClass: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400", label: "Safe" };
+   222→  }
+   223→}
+   224→
+   225→/* ───── Live Activity Ticker ───── */
+   226→function LiveActivityTicker() {
+   227→  const items = [...liveActivityFeed, ...liveActivityFeed];
+   228→  return (
+   229→    <div className="relative overflow-hidden rounded-xl glass-card py-2">
+   230→      {/* Left gradient overlay */}
+   231→      <div className="absolute left-0 top-0 bottom-0 w-12 bg-gradient-to-r from-background to-transparent z-10 pointer-events-none" />
+   232→      {/* Right gradient overlay */}
+   233→      <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent z-10 pointer-events-none" />
+   234→      <div className="flex items-center gap-2 px-3">
+   235→        <div className="shrink-0 flex items-center gap-1.5 z-10">
+   236→          <div className="dot-pulse" />
+   237→          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Live</span>
+   238→        </div>
+   239→        <div className="overflow-hidden flex-1">
+   240→          <div className="animate-ticker flex items-center whitespace-nowrap">
+   241→            {items.map((item, i) => (
+   242→              <span key={i} className="flex items-center gap-2 mx-4 text-xs text-muted-foreground">
+   243→                <span className="text-primary/40">•</span>
+   244→                {item}
+   245→              </span>
+   246→            ))}
+   247→          </div>
+   248→        </div>
+   249→      </div>
+   250→    </div>
+   251→  );
+   252→}
+   253→
+   254→/* ───── AI Document Summary ───── */
+   255→function AISummaryCard() {
+   256→  const [isRefreshing, setIsRefreshing] = useState(false);
+   257→
+   258→  const handleRefresh = useCallback(() => {
+   259→    setIsRefreshing(true);
+   260→    setTimeout(() => setIsRefreshing(false), 1500);
+   261→  }, []);
+   262→
+   263→  return (
+   264→    <motion.div
+   265→      initial={{ opacity: 0, y: 10 }}
+   266→      animate={{ opacity: 1, y: 0 }}
+   267→      transition={{ duration: 0.5, delay: 0.1 }}
+   268→    >
+   269→      <Card className="glass-card overflow-hidden relative">
+   270→        {/* Gradient border effect */}
+   271→        <div className="absolute inset-0 rounded-xl p-[1px] bg-gradient-to-r from-primary/40 via-accent/30 to-primary/10 pointer-events-none" style={{ mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", maskComposite: "exclude", WebkitMaskComposite: "xor" }} />
+   272→        <CardContent className="p-4 relative">
+   273→          <div className="flex items-start gap-3">
+   274→            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-accent/20">
+   275→              <Sparkles className="h-5 w-5 text-primary animate-sparkle" />
+   276→            </div>
+   277→            <div className="flex-1 min-w-0">
+   278→              <div className="flex items-center justify-between gap-2 mb-1.5">
+   279→                <div className="flex items-center gap-2">
+   280→                  <h4 className="text-sm font-semibold gradient-text">AI Summary</h4>
+   281→                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
+   282→                    Today
+   283→                  </Badge>
+   284→                </div>
+   285→                <Button
+   286→                  variant="ghost"
+   287→                  size="sm"
+   288→                  className="h-7 px-2 text-muted-foreground hover:text-foreground"
+   289→                  onClick={handleRefresh}
+   290→                >
+   291→                  <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+   292→                </Button>
+   293→              </div>
+   294→              <p className="text-sm text-muted-foreground leading-relaxed">
+   295→                You have <span className="font-semibold text-foreground">3 contracts expiring</span> this month,{" "}
+   296→                <span className="font-semibold text-red-500 dark:text-red-400">2 high-risk clauses</span> need attention, and{" "}
+   297→                <span className="font-semibold text-emerald-600 dark:text-emerald-400">1 new document</span> was uploaded today.
+   298→              </p>
+   299→            </div>
+   300→          </div>
+   301→        </CardContent>
+   302→      </Card>
+   303→    </motion.div>
+   304→  );
+   305→}
+   306→
+   307→/* ───── Keyboard Shortcut Hints ───── */
+   308→function KeyboardShortcuts() {
+   309→  const [visible, setVisible] = useState(true);
+   310→
+   311→  useEffect(() => {
+   312→    const timer = setTimeout(() => setVisible(false), 5000);
+   313→    return () => clearTimeout(timer);
+   314→  }, []);
+   315→
+   316→  if (!visible) return null;
+   317→
+   318→  return (
+   319→    <AnimatePresence>
+   320→      <motion.div
+   321→        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+   322→        animate={{ opacity: 1, y: 0, scale: 1 }}
+   323→        exit={{ opacity: 0, y: 20, scale: 0.95 }}
+   324→        transition={{ duration: 0.3, delay: 1.5 }}
+   325→        className="fixed bottom-6 right-6 z-50 glass-strong rounded-xl p-3 shadow-xl border border-border/40"
+   326→      >
+   327→        <div className="flex items-center justify-between mb-2">
+   328→          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Shortcuts</span>
+   329→          <Button
+   330→            variant="ghost"
+   331→            size="sm"
+   332→            className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground"
+   333→            onClick={() => setVisible(false)}
+   334→          >
+   335→            <X className="h-3 w-3" />
+   336→          </Button>
+   337→        </div>
+   338→        <div className="space-y-1.5">
+   339→          {keyboardShortcuts.map((shortcut) => (
+   340→            <div key={shortcut.keys} className="flex items-center gap-2 text-xs">
+   341→              <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border/60 font-mono text-[10px] text-muted-foreground">
+   342→                {shortcut.keys}
+   343→              </kbd>
+   344→              <span className="text-muted-foreground">{shortcut.label}</span>
+   345→            </div>
+   346→          ))}
+   347→        </div>
+   348→      </motion.div>
+   349→    </AnimatePresence>
+   350→  );
+   351→}
+   352→
+   353→export function OverviewView() {
+   354→  const { setDashboardView } = useAppStore();
+   355→  const [animatedStats, setAnimatedStats] = useState<Record<string, number>>({});
+   356→  const [expiringContracts, setExpiringContracts] = useState(fallbackExpiringContracts);
+   357→  const [summaryRefreshKey, setSummaryRefreshKey] = useState(0);
+   358→
+   359→  // Fetch real documents for expiry tracker
+   360→  useEffect(() => {
+   361→    async function fetchDocuments() {
+   362→      try {
+   363→        const res = await fetch("/api/documents/list");
+   364→        if (res.ok) {
+   365→          const data = await res.json();
+   366→          const docs = data.documents as Array<{ id: string; originalName: string; expiryDate?: string | null }>;
+   367→          const withExpiry = docs.filter((d) => d.expiryDate);
+   368→          if (withExpiry.length > 0) {
+   369→            const now = new Date();
+   370→            const contracts = withExpiry.map((doc) => {
+   371→              const expiry = new Date(doc.expiryDate!);
+   372→              const daysLeft = Math.max(0, Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+   373→              const status: "urgent" | "warning" | "normal" | "safe" = daysLeft <= 14 ? "urgent" : daysLeft <= 30 ? "warning" : daysLeft <= 90 ? "normal" : "safe";
+   374→              return {
+   375→                name: doc.originalName,
+   376→                expiryDate: doc.expiryDate!,
+   377→                daysLeft,
+   378→                status,
+   379→              };
+   380→            });
+   381→            setExpiringContracts(contracts);
+   382→          }
+   383→        }
+   384→      } catch {
+   385→        // Fallback data already set
+   386→      }
+   387→    }
+   388→    fetchDocuments();
+   389→  }, []);
+   390→
+   391→  // Animate stats
+   392→  useEffect(() => {
+   393→    const targets: Record<string, number> = {};
+   394→    stats.forEach((s) => {
+   395→      targets[s.label] = s.value as number;
+   396→    });
+   397→
+   398→    const duration = 1000;
+   399→    const steps = 30;
+   400→    const interval = duration / steps;
+   401→    let currentStep = 0;
+   402→
+   403→    const timer = setInterval(() => {
+   404→      currentStep++;
+   405→      const progress = currentStep / steps;
+   406→      const eased = 1 - Math.pow(1 - progress, 3);
+   407→      const newStats: Record<string, number> = {};
+   408→      Object.entries(targets).forEach(([key, target]) => {
+   409→        newStats[key] = Math.round(target * eased);
+   410→      });
+   411→      setAnimatedStats(newStats);
+   412→      if (currentStep >= steps) clearInterval(timer);
+   413→    }, interval);
+   414→
+   415→    return () => clearInterval(timer);
+   416→  }, []);
+   417→
+   418→  return (
+   419→    <div className="space-y-6 max-w-7xl mx-auto mesh-bg min-h-screen p-1">
+   420→      {/* Welcome Header */}
+   421→      <motion.div
+   422→        initial={{ opacity: 0, y: -10 }}
+   423→        animate={{ opacity: 1, y: 0 }}
+   424→        transition={{ duration: 0.5 }}
+   425→        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+   426→      >
+   427→        <div>
+   428→          <h1 className="text-fluid-3xl font-bold tracking-tight gradient-text">
+   429→            Welcome back 👋
+   430→          </h1>
+   431→          <p className="text-muted-foreground mt-1 text-fluid-base">
+   432→            Here&apos;s what&apos;s happening with your legal documents today.
+   433→          </p>
+   434→        </div>
+   435→        <Button
+   436→          onClick={() => setDashboardView("upload")}
+   437→          className="gradient-bg text-white hover:opacity-90 shadow-lg"
+   438→        >
+   439→          <UploadIcon className="h-4 w-4 mr-2" />
+   440→          Upload Document
+   441→        </Button>
+   442→      </motion.div>
+   443→
+   444→      {/* F. Live Activity Feed Ticker */}
+   445→      <LiveActivityTicker />
+   446→
+   447→      {/* A. AI Document Summary Widget */}
+   448→      <AISummaryCard key={summaryRefreshKey} />
+   449→
+   450→      {/* Productivity Score + Mini Stats */}
+   451→      <div className="grid lg:grid-cols-3 gap-4">
+   452→        {/* Productivity Score Radial Gauge */}
+   453→        <motion.div
+   454→          initial={{ opacity: 0, y: 20 }}
+   455→          animate={{ opacity: 1, y: 0 }}
+   456→          transition={{ delay: 0.2, duration: 0.5 }}
+   457→          className="lg:col-span-1"
+   458→        >
+   459→          <Card className="glass-card h-full">
+   460→            <CardHeader className="pb-2">
+   461→              <div className="flex items-center justify-between">
+   462→                <div>
+   463→                  <CardTitle className="text-base">Productivity Score</CardTitle>
+   464→                  <CardDescription className="text-xs">This week vs last week</CardDescription>
+   465→                </div>
+   466→                <Badge variant="secondary" className="gap-1 text-emerald-600 bg-emerald-500/10 border-emerald-500/20">
+   467→                  <TrendingUp className="h-3 w-3" />
+   468→                  +18%
+   469→                </Badge>
+   470→              </div>
+   471→            </CardHeader>
+   472→            <CardContent className="flex flex-col items-center justify-center pt-2">
+   473→              <div className="relative w-32 h-32">
+   474→                <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+   475→                  <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="8" className="text-secondary/30" />
+   476→                  <motion.circle
+   477→                    cx="50"
+   478→                    cy="50"
+   479→                    r="42"
+   480→                    fill="none"
+   481→                    stroke="url(#productivityGradient)"
+   482→                    strokeWidth="8"
+   483→                    strokeLinecap="round"
+   484→                    strokeDasharray={2 * Math.PI * 42}
+   485→                    initial={{ strokeDashoffset: 2 * Math.PI * 42 }}
+   486→                    animate={{ strokeDashoffset: 2 * Math.PI * 42 * (1 - 0.78) }}
+   487→                    transition={{ delay: 0.5, duration: 1.2, ease: "easeOut" }}
+   488→                  />
+   489→                  <defs>
+   490→                    <linearGradient id="productivityGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+   491→                      <stop offset="0%" stopColor="#8b4513" />
+   492→                      <stop offset="50%" stopColor="#10b981" />
+   493→                      <stop offset="100%" stopColor="#f59e0b" />
+   494→                    </linearGradient>
+   495→                  </defs>
+   496→                </svg>
+   497→                <div className="absolute inset-0 flex flex-col items-center justify-center">
+   498→                  <motion.div
+   499→                    initial={{ opacity: 0, scale: 0.5 }}
+   500→                    animate={{ opacity: 1, scale: 1 }}
+   501→                    transition={{ delay: 1, duration: 0.4 }}
+   502→                    className="text-3xl font-bold gradient-text"
+   503→                  >
+   504→                    78
+   505→                  </motion.div>
+   506→                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider">out of 100</span>
+   507→                </div>
+   508→              </div>
+   509→              <div className="grid grid-cols-3 gap-2 w-full mt-4 text-center">
+   510→                <div>
+   511→                  <div className="text-xs font-semibold text-emerald-600">12</div>
+   512→                  <div className="text-[10px] text-muted-foreground">Reviewed</div>
+   513→                </div>
+   514→                <div>
+   515→                  <div className="text-xs font-semibold text-amber-600">8</div>
+   516→                  <div className="text-[10px] text-muted-foreground">Pending</div>
+   517→                </div>
+   518→                <div>
+   519→                  <div className="text-xs font-semibold text-red-600">3</div>
+   520→                  <div className="text-[10px] text-muted-foreground">Overdue</div>
+   521→                </div>
+   522→              </div>
+   523→            </CardContent>
+   524→          </Card>
+   525→        </motion.div>
+   526→
+   527→        {/* Mini Stats Grid */}
+   528→        <motion.div
+   529→          initial={{ opacity: 0, y: 20 }}
+   530→          animate={{ opacity: 1, y: 0 }}
+   531→          transition={{ delay: 0.3, duration: 0.5 }}
+   532→          className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3"
+   533→        >
+   534→          {[
+   535→            { label: "Avg Review Time", value: "4.2m", change: "-32%", icon: Clock, color: "text-emerald-600", bg: "bg-emerald-500/10" },
+   536→            { label: "Risk Mitigation", value: "87%", change: "+12%", icon: ShieldCheck, color: "text-amber-600", bg: "bg-amber-500/10" },
+   537→            { label: "AI Accuracy", value: "98.4%", change: "+2.1%", icon: Sparkles, color: "text-primary", bg: "bg-primary/10" },
+   538→            { label: "Active Matters", value: "14", change: "+3", icon: FileText, color: "text-teal-600", bg: "bg-teal-500/10" },
+   539→            { label: "Team Members", value: "6", change: "+1", icon: MessageSquare, color: "text-orange-600", bg: "bg-orange-500/10" },
+   540→            { label: "Storage Used", value: "1.2 GB", change: "of 10 GB", icon: Activity, color: "text-purple-600", bg: "bg-purple-500/10" },
+   541→          ].map((stat, i) => (
+   542→            <motion.div
+   543→              key={stat.label}
+   544→              initial={{ opacity: 0, scale: 0.9 }}
+   545→              animate={{ opacity: 1, scale: 1 }}
+   546→              transition={{ delay: 0.4 + i * 0.05, duration: 0.3 }}
+   547→            >
+   548→              <Card className="card-hover h-full">
+   549→                <CardContent className="p-3">
+   550→                  <div className="flex items-center justify-between mb-2">
+   551→                    <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${stat.bg}`}>
+   552→                      <stat.icon className={`h-3.5 w-3.5 ${stat.color}`} />
+   553→                    </div>
+   554→                    <span className="text-[10px] font-medium text-muted-foreground">{stat.change}</span>
+   555→                  </div>
+   556→                  <div className="text-lg font-bold">{stat.value}</div>
+   557→                  <div className="text-[10px] text-muted-foreground">{stat.label}</div>
+   558→                </CardContent>
+   559→              </Card>
+   560→            </motion.div>
+   561→          ))}
+   562→        </motion.div>
+   563→      </div>
+   564→
+   565→      {/* Quick Actions */}
+   566→      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+   567→        {quickActions.map((action, i) => (
+   568→          <motion.div
+   569→            key={action.label}
+   570→            initial={{ opacity: 0, scale: 0.9 }}
+   571→            animate={{ opacity: 1, scale: 1 }}
+   572→            transition={{ delay: i * 0.06, duration: 0.4 }}
+   573→            className="animate-scale-in"
+   574→          >
+   575→            <Card
+   576→              className="card-hover card-glow cursor-pointer border-0 overflow-hidden group relative"
+   577→              onClick={() => setDashboardView(action.view)}
+   578→            >
+   579→              <div className={`absolute inset-0 bg-gradient-to-br ${action.color} opacity-[0.08] group-hover:opacity-[0.15] transition-opacity duration-300`} />
+   580→              <CardContent className="p-4 flex flex-col items-center gap-2 relative z-10">
+   581→                <div className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${action.color} text-white shadow-md group-hover:shadow-lg transition-shadow`}>
+   582→                  <action.icon className="h-5 w-5" />
+   583→                </div>
+   584→                <span className="text-xs font-medium text-center leading-tight">{action.label}</span>
+   585→              </CardContent>
+   586→            </Card>
+   587→          </motion.div>
+   588→        ))}
+   589→      </div>
+   590→
+   591→      {/* C. Enhanced Stats Cards */}
+   592→      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+   593→        {stats.map((stat, i) => {
+   594→          const progressPercent = Math.round((stat.value / stat.goal) * 100);
+   595→          return (
+   596→            <motion.div
+   597→              key={stat.label}
+   598→              initial={{ opacity: 0, y: 20 }}
+   599→              animate={{ opacity: 1, y: 0 }}
+   600→              transition={{ delay: i * 0.05 }}
+   601→            >
+   602→              <Card className="card-hover stat-card-border relative overflow-hidden group">
+   603→                <div
+   604→                  className={`absolute top-0 right-0 h-24 w-24 rounded-full bg-gradient-to-br ${stat.color} opacity-10 blur-2xl card-glow`}
+   605→                />
+   606→                {/* Sparkle decoration top-right */}
+   607→                <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+   608→                  <Sparkles className="h-3.5 w-3.5 text-primary/40 animate-sparkle" />
+   609→                </div>
+   610→                <CardHeader className="pb-2">
+   611→                  <div className="flex items-center justify-between">
+   612→                    <div
+   613→                      className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${stat.color} text-white shadow-md`}
+   614→                    >
+   615→                      <stat.icon className="h-5 w-5" />
+   616→                    </div>
+   617→                    <Badge variant="secondary" className="gap-1">
+   618→                      {stat.trend === "up" ? (
+   619→                        <TrendingUp className="h-3 w-3 text-emerald-500" />
+   620→                      ) : (
+   621→                        <TrendingDown className="h-3 w-3 text-red-500" />
+   622→                      )}
+   623→                      <span className={stat.trend === "up" ? "text-emerald-600" : "text-red-600"}>
+   624→                        {stat.change}
+   625→                      </span>
+   626→                    </Badge>
+   627→                  </div>
+   628→                </CardHeader>
+   629→                <CardContent>
+   630→                  <div className="stat-glow inline-block">
+   631→                    <div className="text-2xl font-bold">
+   632→                      {animatedStats[stat.label] ?? 0}
+   633→                      {stat.suffix}
+   634→                    </div>
+   635→                  </div>
+   636→                  <p className="text-xs text-muted-foreground mt-1">
+   637→                    {stat.label}
+   638→                  </p>
+   639→                  {/* Progress bar under stat */}
+   640→                  <div className="mt-2">
+   641→                    <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
+   642→                      <span>Monthly goal</span>
+   643→                      <span>{progressPercent}%</span>
+   644→                    </div>
+   645→                    <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+   646→                      <motion.div
+   647→                        className={`h-full rounded-full bg-gradient-to-r ${stat.color}`}
+   648→                        initial={{ width: 0 }}
+   649→                        animate={{ width: `${Math.min(progressPercent, 100)}%` }}
+   650→                        transition={{ delay: i * 0.05 + 0.5, duration: 0.8, ease: "easeOut" }}
+   651→                      />
+   652→                    </div>
+   653→                  </div>
+   654→                </CardContent>
+   655→              </Card>
+   656→            </motion.div>
+   657→          );
+   658→        })}
+   659→      </div>
+   660→
+   661→      {/* Charts Row - with glass card effect */}
+   662→      <div className="grid lg:grid-cols-3 gap-4">
+   663→        {/* Activity Chart */}
+   664→        <Card className="lg:col-span-2 glass-card">
+   665→          <CardHeader>
+   666→            <div className="flex items-center justify-between">
+   667→              <div>
+   668→                <CardTitle>Weekly Activity</CardTitle>
+   669→                <CardDescription>
+   670→                  Documents, risks and chats over the past week
+   671→                </CardDescription>
+   672→              </div>
+   673→              <Badge variant="secondary" className="gap-1">
+   674→                <Activity className="h-3 w-3" />
+   675→                Live
+   676→              </Badge>
+   677→            </div>
+   678→          </CardHeader>
+   679→          <CardContent>
+   680→            <ResponsiveContainer width="100%" height={280}>
+   681→              <AreaChart data={activityData}>
+   682→                <defs>
+   683→                  <linearGradient id="colorDocs" x1="0" y1="0" x2="0" y2="1">
+   684→                    <stop offset="5%" stopColor="#8b4513" stopOpacity={0.3} />
+   685→                    <stop offset="95%" stopColor="#8b4513" stopOpacity={0} />
+   686→                  </linearGradient>
+   687→                  <linearGradient id="colorRisks" x1="0" y1="0" x2="0" y2="1">
+   688→                    <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
+   689→                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
+   690→                  </linearGradient>
+   691→                  <linearGradient id="colorChats" x1="0" y1="0" x2="0" y2="1">
+   692→                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
+   693→                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+   694→                  </linearGradient>
+   695→                </defs>
+   696→                <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" />
+   697→                <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+   698→                <YAxis tick={{ fontSize: 12 }} />
+   699→                <Tooltip
+   700→                  contentStyle={{
+   701→                    backgroundColor: "var(--popover)",
+   702→                    border: "1px solid var(--border)",
+   703→                    borderRadius: "12px",
+   704→                    fontSize: "12px",
+   705→                  }}
+   706→                />
+   707→                <Area type="monotone" dataKey="docs" stroke="#8b4513" fillOpacity={1} fill="url(#colorDocs)" strokeWidth={2} name="Documents" />
+   708→                <Area type="monotone" dataKey="risks" stroke="#ef4444" fillOpacity={1} fill="url(#colorRisks)" strokeWidth={2} name="Risks" />
+   709→                <Area type="monotone" dataKey="chats" stroke="#10b981" fillOpacity={1} fill="url(#colorChats)" strokeWidth={2} name="Chats" />
+   710→              </AreaChart>
+   711→            </ResponsiveContainer>
+   712→          </CardContent>
+   713→        </Card>
+   714→
+   715→        {/* Risk Distribution */}
+   716→        <Card className="glass-card">
+   717→          <CardHeader>
+   718→            <CardTitle>Risk Distribution</CardTitle>
+   719→            <CardDescription>By severity level</CardDescription>
+   720→          </CardHeader>
+   721→          <CardContent>
+   722→            <ResponsiveContainer width="100%" height={220}>
+   723→              <PieChart>
+   724→                <Pie
+   725→                  data={riskDistribution}
+   726→                  cx="50%"
+   727→                  cy="50%"
+   728→                  innerRadius={50}
+   729→                  outerRadius={80}
+   730→                  paddingAngle={3}
+   731→                  dataKey="value"
+   732→                >
+   733→                  {riskDistribution.map((entry, index) => (
+   734→                    <Cell key={`cell-${index}`} fill={entry.color} />
+   735→                  ))}
+   736→                </Pie>
+   737→                <Tooltip
+   738→                  contentStyle={{
+   739→                    backgroundColor: "var(--popover)",
+   740→                    border: "1px solid var(--border)",
+   741→                    borderRadius: "12px",
+   742→                    fontSize: "12px",
+   743→                  }}
+   744→                />
+   745→              </PieChart>
+   746→            </ResponsiveContainer>
+   747→            <div className="grid grid-cols-2 gap-2 mt-2">
+   748→              {riskDistribution.map((risk) => (
+   749→                <div key={risk.name} className="flex items-center gap-2">
+   750→                  <div className="h-3 w-3 rounded-full" style={{ backgroundColor: risk.color }} />
+   751→                  <span className="text-xs text-muted-foreground">
+   752→                    {risk.name}: {risk.value}
+   753→                  </span>
+   754→                </div>
+   755→              ))}
+   756→            </div>
+   757→          </CardContent>
+   758→        </Card>
+   759→      </div>
+   760→
+   761→      {/* B. Document Type Distribution Bar Chart */}
+   762→      <motion.div
+   763→        initial={{ opacity: 0, y: 20 }}
+   764→        animate={{ opacity: 1, y: 0 }}
+   765→        transition={{ delay: 0.3, duration: 0.5 }}
+   766→      >
+   767→        <Card className="glass-card">
+   768→          <CardHeader>
+   769→            <div className="flex items-center justify-between">
+   770→              <div>
+   771→                <CardTitle>Document Types</CardTitle>
+   772→                <CardDescription>Distribution by category</CardDescription>
+   773→              </div>
+   774→              <Badge variant="secondary" className="gap-1">
+   775→                <FileText className="h-3 w-3" />
+   776→                22 docs
+   777→              </Badge>
+   778→            </div>
+   779→          </CardHeader>
+   780→          <CardContent>
+   781→            <ResponsiveContainer width="100%" height={220}>
+   782→              <BarChart
+   783→                data={documentTypeData}
+   784→                layout="vertical"
+   785→                margin={{ top: 0, right: 20, left: 10, bottom: 0 }}
+   786→              >
+   787→                <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" horizontal={false} />
+   788→                <XAxis type="number" tick={{ fontSize: 12 }} />
+   789→                <YAxis type="category" dataKey="name" tick={{ fontSize: 12 }} width={90} />
+   790→                <Tooltip
+   791→                  contentStyle={{
+   792→                    backgroundColor: "var(--popover)",
+   793→                    border: "1px solid var(--border)",
+   794→                    borderRadius: "12px",
+   795→                    fontSize: "12px",
+   796→                  }}
+   797→                />
+   798→                <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={24}>
+   799→                  {documentTypeData.map((entry, index) => (
+   800→                    <Cell key={`bar-${index}`} fill={entry.fill} />
+   801→                  ))}
+   802→                </Bar>
+   803→              </BarChart>
+   804→            </ResponsiveContainer>
+   805→          </CardContent>
+   806→        </Card>
+   807→      </motion.div>
+   808→
+   809→      {/* Bottom Row - Contract Expiry + Recent Activity */}
+   810→      <div className="grid lg:grid-cols-3 gap-4">
+   811→        {/* D. Enhanced Contract Expiry Tracker */}
+   812→        <Card className="lg:col-span-1 glass-card">
+   813→          <CardHeader>
+   814→            <div className="flex items-center justify-between">
+   815→              <div className="flex items-center gap-2">
+   816→                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/10">
+   817→                  <Calendar className="h-4 w-4 text-red-500" />
+   818→                </div>
+   819→                <div>
+   820→                  <CardTitle className="text-base">Contract Expiry</CardTitle>
+   821→                  <CardDescription className="text-xs">Upcoming deadlines</CardDescription>
+   822→                </div>
+   823→              </div>
+   824→              <Button variant="ghost" size="sm" className="text-primary h-8 px-2">
+   825→                <Eye className="h-3.5 w-3.5 mr-1" />
+   826→                View All
+   827→              </Button>
+   828→            </div>
+   829→          </CardHeader>
+   830→          <CardContent>
+   831→            {expiringContracts.length === 0 ? (
+   832→              <div className="flex flex-col items-center justify-center py-8 text-center">
+   833→                <Calendar className="h-10 w-10 text-muted-foreground/40 mb-3" />
+   834→                <p className="text-sm text-muted-foreground">No expiring contracts</p>
+   835→                <p className="text-xs text-muted-foreground/60 mt-1">Upload documents with expiry dates to track them here</p>
+   836→              </div>
+   837→            ) : (
+   838→              <div className="space-y-3 max-h-72 overflow-y-auto scrollbar-thin">
+   839→                {expiringContracts.map((contract, i) => {
+   840→                  const config = getExpiryStatusConfig(contract.status);
+   841→                  const maxDays = 120;
+   842→                  const progressPercent = Math.max(0, Math.min(100, ((maxDays - contract.daysLeft) / maxDays) * 100));
+   843→                  return (
+   844→                    <motion.div
+   845→                      key={contract.name}
+   846→                      initial={{ opacity: 0, x: -10 }}
+   847→                      animate={{ opacity: 1, x: 0 }}
+   848→                      transition={{ delay: i * 0.08 }}
+   849→                      className={`p-3 rounded-xl border ${config.border} ${config.bg} space-y-2`}
+   850→                    >
+   851→                      <div className="flex items-start justify-between gap-2">
+   852→                        <p className="text-sm font-medium leading-tight truncate">{contract.name}</p>
+   853→                        <Badge variant="outline" className={`shrink-0 text-[10px] px-1.5 py-0 ${config.badgeClass}`}>
+   854→                          {config.label}
+   855→                        </Badge>
+   856→                      </div>
+   857→                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+   858→                        <span className="flex items-center gap-1">
+   859→                          <Clock className="h-3 w-3" />
+   860→                          {contract.daysLeft} days left
+   861→                        </span>
+   862→                        <span>{contract.expiryDate}</span>
+   863→                      </div>
+   864→                      <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+   865→                        <motion.div
+   866→                          className={`h-full rounded-full ${config.barColor}`}
+   867→                          initial={{ width: 0 }}
+   868→                          animate={{ width: `${progressPercent}%` }}
+   869→                          transition={{ delay: i * 0.08 + 0.3, duration: 0.6, ease: "easeOut" }}
+   870→                        />
+   871→                      </div>
+   872→                    </motion.div>
+   873→                  );
+   874→                })}
+   875→              </div>
+   876→            )}
+   877→          </CardContent>
+   878→        </Card>
+   879→
+   880→        {/* Recent Activity */}
+   881→        <Card className="lg:col-span-2 glass-card">
+   882→          <CardHeader>
+   883→            <div className="flex items-center justify-between">
+   884→              <CardTitle>Recent Activity</CardTitle>
+   885→              <Button variant="ghost" size="sm" onClick={() => setDashboardView("history")} className="text-primary">
+   886→                View all
+   887→              </Button>
+   888→            </div>
+   889→          </CardHeader>
+   890→          <CardContent>
+   891→            <div className="space-y-3 max-h-80 overflow-y-auto scrollbar-thin">
+   892→              {recentActivity.map((activity, i) => (
+   893→                <motion.div
+   894→                  key={i}
+   895→                  initial={{ opacity: 0, x: -20 }}
+   896→                  animate={{ opacity: 1, x: 0 }}
+   897→                  transition={{ delay: i * 0.05 }}
+   898→                  className="flex items-start gap-3 p-3 rounded-xl hover:bg-accent/50 transition-colors cursor-pointer"
+   899→                >
+   900→                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg bg-secondary shrink-0 ${activity.color}`}>
+   901→                    <activity.icon className="h-4 w-4" />
+   902→                  </div>
+   903→                  <div className="flex-1 min-w-0">
+   904→                    <div className="flex items-center justify-between gap-2">
+   905→                      <p className="text-sm font-medium truncate">{activity.title}</p>
+   906→                      <span className="text-xs text-muted-foreground shrink-0">{activity.time}</span>
+   907→                    </div>
+   908→                    <p className="text-xs text-muted-foreground truncate">{activity.desc}</p>
+   909→                  </div>
+   910→                </motion.div>
+   911→              ))}
+   912→            </div>
+   913→          </CardContent>
+   914→        </Card>
+   915→      </div>
+   916→
+   917→      {/* Recent Uploads Table */}
+   918→      <Card>
+   919→        <CardHeader>
+   920→          <div className="flex items-center justify-between">
+   921→            <div>
+   922→              <CardTitle>Recent Uploads</CardTitle>
+   923→              <CardDescription>Your latest documents</CardDescription>
+   924→            </div>
+   925→            <Button variant="outline" size="sm" onClick={() => setDashboardView("upload")}>
+   926→              Upload more
+   927→            </Button>
+   928→          </div>
+   929→        </CardHeader>
+   930→        <CardContent>
+   931→          <div className="overflow-x-auto">
+   932→            <table className="w-full">
+   933→              <thead>
+   934→                <tr className="border-b border-border/40">
+   935→                  <th className="text-left text-xs font-medium text-muted-foreground pb-3 pr-4">Document</th>
+   936→                  <th className="text-left text-xs font-medium text-muted-foreground pb-3 pr-4 hidden sm:table-cell">Type</th>
+   937→                  <th className="text-left text-xs font-medium text-muted-foreground pb-3 pr-4 hidden md:table-cell">Size</th>
+   938→                  <th className="text-left text-xs font-medium text-muted-foreground pb-3 pr-4">Risk</th>
+   939→                  <th className="text-right text-xs font-medium text-muted-foreground pb-3">Date</th>
+   940→                </tr>
+   941→              </thead>
+   942→              <tbody>
+   943→                {recentUploads.map((doc, i) => (
+   944→                  <tr
+   945→                    key={i}
+   946→                    className="border-b border-border/20 hover:bg-accent/30 transition-colors cursor-pointer"
+   947→                    onClick={() => setDashboardView("review")}
+   948→                  >
+   949→                    <td className="py-3 pr-4">
+   950→                      <div className="flex items-center gap-2">
+   951→                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
+   952→                          <FileText className="h-4 w-4 text-primary" />
+   953→                        </div>
+   954→                        <span className="text-sm font-medium">{doc.name}</span>
+   955→                      </div>
+   956→                    </td>
+   957→                    <td className="py-3 pr-4 hidden sm:table-cell">
+   958→                      <Badge variant="secondary">{doc.type}</Badge>
+   959→                    </td>
+   960→                    <td className="py-3 pr-4 hidden md:table-cell text-sm text-muted-foreground">{doc.size}</td>
+   961→                    <td className="py-3 pr-4">
+   962→                      <Badge
+   963→                        className={
+   964→                          doc.risk === "High"
+   965→                            ? "bg-red-500/10 text-red-600 border-red-500/20"
+   966→                            : doc.risk === "Medium"
+   967→                            ? "bg-amber-500/10 text-amber-600 border-amber-500/20"
+   968→                            : "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+   969→                        }
+   970→                        variant="outline"
+   971→                      >
+   972→                        {doc.risk}
+   973→                      </Badge>
+   974→                    </td>
+   975→                    <td className="py-3 text-right text-sm text-muted-foreground">{doc.date}</td>
+   976→                  </tr>
+   977→                ))}
+   978→              </tbody>
+   979→            </table>
+   980→          </div>
+   981→        </CardContent>
+   982→      </Card>
+   983→
+   984→      {/* Legal Tip of the Day */}
+   985→      <motion.div
+   986→        initial={{ opacity: 0, y: 10 }}
+   987→        animate={{ opacity: 1, y: 0 }}
+   988→        transition={{ delay: 0.6, duration: 0.5 }}
+   989→      >
+   990→        <Card className="border-amber-500/20 bg-gradient-to-r from-amber-500/5 via-transparent to-emerald-500/5 overflow-hidden">
+   991→          <CardContent className="p-4">
+   992→            <div className="flex items-start gap-3">
+   993→              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
+   994→                <Lightbulb className="h-5 w-5" />
+   995→              </div>
+   996→              <div className="flex-1 min-w-0">
+   997→                <div className="flex items-center gap-2 mb-1">
+   998→                  <h4 className="text-sm font-semibold">Legal Tip of the Day</h4>
+   999→                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-amber-500/10 text-amber-600 border-amber-500/20">
+  1000→                    AI Generated
+  1001→                  </Badge>
+  1002→                </div>
+  1003→                <p className="text-sm text-muted-foreground leading-relaxed">
+  1004→                  {legalTip}
+  1005→                </p>
+  1006→              </div>
+  1007→            </div>
+  1008→          </CardContent>
+  1009→        </Card>
+  1010→      </motion.div>
+  1011→
+  1012→      {/* E. Keyboard Shortcut Hints */}
+  1013→      <KeyboardShortcuts />
+  1014→    </div>
+  1015→  );
+  1016→}
+  1017→

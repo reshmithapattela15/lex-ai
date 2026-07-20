@@ -6,6 +6,7 @@ import {
   FileText,
   ShieldCheck,
   ShieldAlert,
+  Users,
   MessageSquare,
   Clock,
   ArrowUpRight,
@@ -209,6 +210,93 @@ const keyboardShortcuts = [
   { keys: "⌘U", label: "Upload" },
 ];
 
+const smartInsights = [
+  {
+    id: "expiring-nda",
+    category: "urgent" as const,
+    icon: AlertTriangle,
+    title: "NDA expires in 12 days",
+    description: "Service Agreement with ABC Corp auto-renews on Feb 15. Review and renegotiate terms before deadline.",
+    action: "Review Contract",
+    view: "documents" as const,
+    color: "from-red-500 to-rose-500",
+    accent: "red",
+  },
+  {
+    id: "high-risk-clause",
+    category: "urgent" as const,
+    icon: ShieldAlert,
+    title: "Unlimited liability detected",
+    description: "Vendor_Agreement.docx contains an uncapped liability clause. AI suggests adding a $1M liability cap.",
+    action: "View Risk",
+    view: "risk" as const,
+    color: "from-orange-500 to-red-500",
+    accent: "orange",
+  },
+  {
+    id: "ai-summary-suggestion",
+    category: "recommended" as const,
+    icon: Sparkles,
+    title: "Try AI Document Summarizer",
+    description: "Get instant executive summaries, key clauses, and action items from your uploaded contracts.",
+    action: "Try Now",
+    view: "summarizer" as const,
+    color: "from-amber-500 to-yellow-500",
+    accent: "amber",
+  },
+  {
+    id: "compliance-check",
+    category: "recommended" as const,
+    icon: ShieldCheck,
+    title: "Run compliance check",
+    description: "3 documents haven't been checked against GDPR/SOC 2. Stay audit-ready with one click.",
+    action: "Check Now",
+    view: "compliance" as const,
+    color: "from-emerald-500 to-green-500",
+    accent: "emerald",
+  },
+  {
+    id: "weekly-streak",
+    category: "opportunity" as const,
+    icon: TrendingUp,
+    title: "You're on a 5-day streak!",
+    description: "Maintain your productivity streak by reviewing at least 1 document today. Keep it up!",
+    action: "View Analytics",
+    view: "analytics" as const,
+    color: "from-teal-500 to-cyan-500",
+    accent: "teal",
+  },
+  {
+    id: "team-collab",
+    category: "opportunity" as const,
+    icon: Users,
+    title: "Invite team members",
+    description: "Collaborate faster by inviting colleagues. Pro plan includes up to 10 team seats.",
+    action: "Invite",
+    view: "team" as const,
+    color: "from-indigo-500 to-purple-500",
+    accent: "indigo",
+  },
+];
+
+const insightCategoryConfig = {
+  urgent: {
+    label: "Urgent Action Needed",
+    badgeClass: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20",
+    dotClass: "bg-red-500",
+  },
+  recommended: {
+    label: "Recommended",
+    badgeClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+    dotClass: "bg-amber-500",
+  },
+  opportunity: {
+    label: "Opportunity",
+    badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+    dotClass: "bg-emerald-500",
+  },
+};
+
 function getExpiryStatusConfig(status: "urgent" | "warning" | "normal" | "safe") {
   switch (status) {
     case "urgent":
@@ -347,6 +435,143 @@ function KeyboardShortcuts() {
         </div>
       </motion.div>
     </AnimatePresence>
+  );
+}
+
+/* ───── Smart Insights & Recommendations ───── */
+function SmartInsightsCard() {
+  const { setDashboardView } = useAppStore();
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+
+  const visibleInsights = smartInsights.filter((i) => !dismissed.has(i.id));
+
+  const dismiss = (id: string) => {
+    setDismissed((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  };
+
+  if (visibleInsights.length === 0) {
+    return null;
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.2 }}
+    >
+      <Card className="glass-card overflow-hidden relative">
+        <div className="absolute inset-0 rounded-xl p-[1px] bg-gradient-to-r from-primary/30 via-accent/20 to-primary/5 pointer-events-none" style={{ mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", maskComposite: "exclude", WebkitMaskComposite: "xor" }} />
+        <CardHeader className="pb-3 relative">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-accent/20">
+                <Lightbulb className="h-4.5 w-4.5 text-primary animate-sparkle" />
+              </div>
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  Smart Insights
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
+                    AI Powered
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Personalized recommendations based on your activity
+                </CardDescription>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="dot-pulse" />
+              <span className="hidden sm:inline">Updated just now</span>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="relative">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {visibleInsights.map((insight, i) => {
+              const cfg = insightCategoryConfig[insight.category];
+              return (
+                <motion.div
+                  key={insight.id}
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: i * 0.07, duration: 0.4 }}
+                  className="relative group rounded-xl border border-border/40 bg-background/40 backdrop-blur-sm overflow-hidden hover:border-primary/30 transition-colors"
+                >
+                  {/* Gradient overlay on hover */}
+                  <div className={`absolute inset-0 bg-gradient-to-br ${insight.color} opacity-[0.04] group-hover:opacity-[0.08] transition-opacity duration-300`} />
+                  {/* Left accent bar */}
+                  <div className={`absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b ${insight.color}`} />
+
+                  <div className="p-3.5 relative">
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className={`flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br ${insight.color} text-white shadow-sm shrink-0`}>
+                        <insight.icon className="h-4 w-4" />
+                      </div>
+                      <button
+                        onClick={() => dismiss(insight.id)}
+                        className="text-muted-foreground/50 hover:text-foreground transition-colors p-1 -m-1 rounded"
+                        aria-label="Dismiss insight"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <span className={`h-1.5 w-1.5 rounded-full ${cfg.dotClass}`} />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {cfg.label}
+                      </span>
+                    </div>
+
+                    <h4 className="text-sm font-semibold mb-1 leading-tight">
+                      {insight.title}
+                    </h4>
+                    <p className="text-xs text-muted-foreground leading-relaxed mb-3 line-clamp-2">
+                      {insight.description}
+                    </p>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setDashboardView(insight.view)}
+                      className="w-full h-7 text-xs gap-1.5 group/btn hover:gradient-bg hover:text-white hover:border-transparent transition-all"
+                    >
+                      {insight.action}
+                      <ArrowUpRight className="h-3 w-3 transition-transform group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5" />
+                    </Button>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Footer with summary */}
+          <div className="mt-3 pt-3 border-t border-border/30 flex items-center justify-between text-xs text-muted-foreground">
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                {visibleInsights.filter((i) => i.category === "urgent").length} urgent
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                {visibleInsights.filter((i) => i.category === "recommended").length} recommended
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {visibleInsights.filter((i) => i.category === "opportunity").length} opportunities
+              </span>
+            </div>
+            <span className="hidden sm:inline text-[10px]">
+              Dismissed: {dismissed.size} of {smartInsights.length}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -587,6 +812,9 @@ export function OverviewView() {
           </motion.div>
         ))}
       </div>
+
+      {/* Smart Insights & Recommendations */}
+      <SmartInsightsCard />
 
       {/* C. Enhanced Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">

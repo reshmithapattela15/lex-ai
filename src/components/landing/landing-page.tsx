@@ -1712,6 +1712,45 @@ function HeroIllustration() {
           <div className="text-[10px] font-semibold">98%</div>
         </div>
       </motion.div>
+
+      {/* New: Live AI Chat preview floating widget */}
+      <motion.div
+        animate={{ y: [0, -6, 0], x: [0, 3, 0] }}
+        transition={{ duration: 5, repeat: Infinity, delay: 2 }}
+        className="absolute -bottom-16 right-8 glass-card rounded-2xl p-3 shadow-xl hidden lg:block max-w-[200px]"
+      >
+        <div className="flex items-start gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg gradient-bg shrink-0">
+            <Sparkles className="h-3.5 w-3.5 text-white" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] font-semibold mb-0.5 flex items-center gap-1">
+              AI Assistant
+              <span className="dot-pulse" />
+            </div>
+            <div className="text-[10px] text-muted-foreground leading-tight">
+              &ldquo;I found 3 risks in your contract...&rdquo;
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* New: Productivity badge floating */}
+      <motion.div
+        animate={{ y: [0, -7, 0], rotate: [0, 2, 0] }}
+        transition={{ duration: 4.5, repeat: Infinity, delay: 1.2 }}
+        className="absolute top-12 -left-8 glass-card rounded-xl px-3 py-2 shadow-lg hidden xl:block"
+      >
+        <div className="flex items-center gap-2">
+          <div className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-emerald-500 to-green-500 text-white">
+            <TrendingUp className="h-3 w-3" />
+          </div>
+          <div>
+            <div className="text-[10px] font-bold">+24%</div>
+            <div className="text-[9px] text-muted-foreground">Productivity</div>
+          </div>
+        </div>
+      </motion.div>
     </div>
   );
 }

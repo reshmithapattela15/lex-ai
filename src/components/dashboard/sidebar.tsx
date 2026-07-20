@@ -41,6 +41,8 @@ import {
   HelpCircle,
   ShieldCheck,
   FileSearch,
+  Rocket,
+  BarChart3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -94,6 +96,7 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { id: "compliance", label: "Compliance Check", icon: ShieldCheck },
       { id: "calendar", label: "Calendar", icon: CalendarDays },
       { id: "insights", label: "AI Insights", icon: TrendingUp },
+      { id: "analytics", label: "Analytics", icon: BarChart3 },
       { id: "history", label: "History", icon: History },
       { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
     ],
@@ -101,6 +104,7 @@ const navSections: { title: string; items: NavItem[] }[] = [
   {
     title: "Account",
     items: [
+      { id: "onboarding", label: "Getting Started", icon: Rocket },
       { id: "team", label: "Team Workspace", icon: Users },
       { id: "notifications", label: "Notifications", icon: Bell },
       { id: "settings", label: "Settings", icon: Settings },

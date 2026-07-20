@@ -25,11 +25,13 @@ export type DashboardView =
   | "versions"
   | "insights"
   | "compliance"
+  | "analytics"
   | "notifications"
   | "team"
   | "settings"
   | "billing"
   | "help"
+  | "onboarding"
   | "profile";
 
 interface AppState {

@@ -15,6 +15,13 @@ import {
   ChevronDown,
   ChevronUp,
   Filter,
+  Bookmark,
+  FileSearch,
+  ShieldCheck,
+  FileStack,
+  Sparkles,
+  HelpCircle,
+  Languages,
 } from "lucide-react";
 import {
   Card,
@@ -43,9 +50,21 @@ const actionConfig: Record<string, { icon: any; color: string; label: string; bg
   notice: { icon: FileSignature, color: "text-stone-500", label: "Notice", bgColor: "bg-stone-500/10" },
   search: { icon: Search, color: "text-emerald-500", label: "Search", bgColor: "bg-emerald-500/10" },
   download: { icon: Download, color: "text-amber-600", label: "Download", bgColor: "bg-amber-600/10" },
+  bookmark: { icon: Bookmark, color: "text-rose-500", label: "Bookmark", bgColor: "bg-rose-500/10" },
+  summarize: { icon: FileSearch, color: "text-indigo-500", label: "Summary", bgColor: "bg-indigo-500/10" },
+  compliance_check: { icon: ShieldCheck, color: "text-emerald-600", label: "Compliance", bgColor: "bg-emerald-600/10" },
+  template_generate: { icon: FileStack, color: "text-purple-500", label: "Template", bgColor: "bg-purple-500/10" },
+  ai_insight: { icon: Sparkles, color: "text-amber-600", label: "AI Insight", bgColor: "bg-amber-600/10" },
+  support_ticket: { icon: HelpCircle, color: "text-sky-500", label: "Support", bgColor: "bg-sky-500/10" },
+  translate: { icon: Languages, color: "text-cyan-500", label: "Translation", bgColor: "bg-cyan-500/10" },
+  default: { icon: History, color: "text-muted-foreground", label: "Activity", bgColor: "bg-muted" },
 };
 
-const actionTypes = ["upload", "chat", "risk_report", "comparison", "notice", "search", "download"];
+const actionTypes = [
+  "upload", "chat", "risk_report", "comparison", "notice",
+  "search", "download", "bookmark", "summarize", "compliance_check",
+  "template_generate", "ai_insight", "support_ticket", "translate",
+];
 
 function getDateGroup(dateStr: string): string {
   const date = new Date(dateStr);
@@ -208,7 +227,7 @@ export function HistoryView() {
                       </h3>
                       <div className="space-y-3">
                         {items.map((item, i) => {
-                          const config = actionConfig[item.action] || actionConfig.upload;
+                          const config = actionConfig[item.action] || actionConfig.default;
                           const isExpanded = expandedItems.has(item.id);
                           return (
                             <motion.div
