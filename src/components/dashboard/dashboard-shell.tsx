@@ -2,27 +2,34 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import dynamic from "next/dynamic";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
   DashboardSidebar,
   DashboardTopBar,
 } from "@/components/dashboard/sidebar";
 import { CommandPalette } from "@/components/dashboard/command-palette";
-import { OverviewView } from "@/components/dashboard/views/overview";
-import { UploadView } from "@/components/dashboard/views/upload";
-import { ChatView } from "@/components/dashboard/views/chat";
-import { ReviewView } from "@/components/dashboard/views/review";
-import { RiskView } from "@/components/dashboard/views/risk";
-import { CompareView } from "@/components/dashboard/views/compare";
-import { CasesView } from "@/components/dashboard/views/cases";
-import { DictionaryView } from "@/components/dashboard/views/dictionary";
-import { NoticesView } from "@/components/dashboard/views/notices";
-import { TranslateView } from "@/components/dashboard/views/translate";
-import { InsightsView } from "@/components/dashboard/views/insights";
-import { HistoryView } from "@/components/dashboard/views/history";
-import { SettingsView } from "@/components/dashboard/views/settings";
-import { ProfileView } from "@/components/dashboard/views/profile";
 import { useAppStore } from "@/lib/store";
+
+// Lazy load all dashboard views to reduce initial bundle size and memory usage
+const OverviewView = dynamic(() => import("@/components/dashboard/views/overview").then(m => ({ default: m.OverviewView })), { ssr: false });
+const UploadView = dynamic(() => import("@/components/dashboard/views/upload").then(m => ({ default: m.UploadView })), { ssr: false });
+const ChatView = dynamic(() => import("@/components/dashboard/views/chat").then(m => ({ default: m.ChatView })), { ssr: false });
+const ReviewView = dynamic(() => import("@/components/dashboard/views/review").then(m => ({ default: m.ReviewView })), { ssr: false });
+const RiskView = dynamic(() => import("@/components/dashboard/views/risk").then(m => ({ default: m.RiskView })), { ssr: false });
+const CompareView = dynamic(() => import("@/components/dashboard/views/compare").then(m => ({ default: m.CompareView })), { ssr: false });
+const SharesView = dynamic(() => import("@/components/dashboard/views/shares").then(m => ({ default: m.SharesView })), { ssr: false });
+const CasesView = dynamic(() => import("@/components/dashboard/views/cases").then(m => ({ default: m.CasesView })), { ssr: false });
+const DictionaryView = dynamic(() => import("@/components/dashboard/views/dictionary").then(m => ({ default: m.DictionaryView })), { ssr: false });
+const NoticesView = dynamic(() => import("@/components/dashboard/views/notices").then(m => ({ default: m.NoticesView })), { ssr: false });
+const TranslateView = dynamic(() => import("@/components/dashboard/views/translate").then(m => ({ default: m.TranslateView })), { ssr: false });
+const CalendarView = dynamic(() => import("@/components/dashboard/views/calendar").then(m => ({ default: m.CalendarView })), { ssr: false });
+const InsightsView = dynamic(() => import("@/components/dashboard/views/insights").then(m => ({ default: m.InsightsView })), { ssr: false });
+const HistoryView = dynamic(() => import("@/components/dashboard/views/history").then(m => ({ default: m.HistoryView })), { ssr: false });
+const NotificationsView = dynamic(() => import("@/components/dashboard/views/notifications").then(m => ({ default: m.NotificationsView })), { ssr: false });
+const SettingsView = dynamic(() => import("@/components/dashboard/views/settings").then(m => ({ default: m.SettingsView })), { ssr: false });
+const ProfileView = dynamic(() => import("@/components/dashboard/views/profile").then(m => ({ default: m.ProfileView })), { ssr: false });
+const TeamView = dynamic(() => import("@/components/dashboard/views/team").then(m => ({ default: m.TeamView })), { ssr: false });
 
 export function DashboardShell() {
   const [collapsed, setCollapsed] = useState(false);
@@ -43,6 +50,8 @@ export function DashboardShell() {
         return <RiskView />;
       case "compare":
         return <CompareView />;
+      case "shares":
+        return <SharesView />;
       case "cases":
         return <CasesView />;
       case "dictionary":
@@ -51,10 +60,16 @@ export function DashboardShell() {
         return <NoticesView />;
       case "translate":
         return <TranslateView />;
+      case "calendar":
+        return <CalendarView />;
       case "insights":
         return <InsightsView />;
       case "history":
         return <HistoryView />;
+      case "notifications":
+        return <NotificationsView />;
+      case "team":
+        return <TeamView />;
       case "settings":
         return <SettingsView />;
       case "profile":

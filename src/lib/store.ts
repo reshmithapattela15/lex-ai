@@ -12,12 +12,16 @@ export type DashboardView =
   | "review"
   | "risk"
   | "compare"
+  | "shares"
   | "cases"
   | "dictionary"
   | "notices"
   | "translate"
+  | "calendar"
   | "history"
   | "insights"
+  | "notifications"
+  | "team"
   | "settings"
   | "profile";
 

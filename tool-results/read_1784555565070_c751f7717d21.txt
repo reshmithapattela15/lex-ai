@@ -1,0 +1,727 @@
+     1→"use client";
+     2→
+     3→import { useState, useEffect } from "react";
+     4→import { motion, AnimatePresence } from "framer-motion";
+     5→import {
+     6→  Users,
+     7→  Mail,
+     8→  FileText,
+     9→  Activity,
+    10→  Shield,
+    11→  UserPlus,
+    12→  Loader2,
+    13→  Upload,
+    14→  Pencil,
+    15→  Trash2,
+    16→  Share2,
+    17→  Settings,
+    18→  Eye,
+    19→  Check,
+    20→  X,
+    21→  ChevronDown,
+    22→  Clock,
+    23→  MoreHorizontal,
+    24→  Crown,
+    25→} from "lucide-react";
+    26→import {
+    27→  Card,
+    28→  CardContent,
+    29→  CardDescription,
+    30→  CardHeader,
+    31→  CardTitle,
+    32→} from "@/components/ui/card";
+    33→import { Button } from "@/components/ui/button";
+    34→import { Badge } from "@/components/ui/badge";
+    35→import { Input } from "@/components/ui/input";
+    36→import { Textarea } from "@/components/ui/textarea";
+    37→import { Label } from "@/components/ui/label";
+    38→import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+    39→import {
+    40→  Dialog,
+    41→  DialogContent,
+    42→  DialogDescription,
+    43→  DialogFooter,
+    44→  DialogHeader,
+    45→  DialogTitle,
+    46→  DialogTrigger,
+    47→} from "@/components/ui/dialog";
+    48→import {
+    49→  Select,
+    50→  SelectContent,
+    51→  SelectItem,
+    52→  SelectTrigger,
+    53→  SelectValue,
+    54→} from "@/components/ui/select";
+    55→import {
+    56→  Accordion,
+    57→  AccordionContent,
+    58→  AccordionItem,
+    59→  AccordionTrigger,
+    60→} from "@/components/ui/accordion";
+    61→import {
+    62→  Table,
+    63→  TableBody,
+    64→  TableCell,
+    65→  TableHead,
+    66→  TableHeader,
+    67→  TableRow,
+    68→} from "@/components/ui/table";
+    69→import {
+    70→  DropdownMenu,
+    71→  DropdownMenuContent,
+    72→  DropdownMenuItem,
+    73→  DropdownMenuTrigger,
+    74→  DropdownMenuSeparator,
+    75→} from "@/components/ui/dropdown-menu";
+    76→import { toast } from "sonner";
+    77→
+    78→// Types
+    79→interface TeamMember {
+    80→  id: string;
+    81→  name: string;
+    82→  email: string;
+    83→  role: "Admin" | "Editor" | "Viewer";
+    84→  status: "Active" | "Invited" | "Inactive";
+    85→  lastActive: string;
+    86→  avatar: string;
+    87→}
+    88→
+    89→interface ActivityItem {
+    90→  id: string;
+    91→  user: string;
+    92→  action: string;
+    93→  target: string;
+    94→  timestamp: string;
+    95→  icon: string;
+    96→}
+    97→
+    98→interface TeamStats {
+    99→  activeMembers: number;
+   100→  pendingInvites: number;
+   101→  documentsShared: number;
+   102→  activityThisWeek: number;
+   103→}
+   104→
+   105→// Role badge color mapping
+   106→const roleBadgeClass: Record<string, string> = {
+   107→  Admin: "gradient-bg text-white border-0",
+   108→  Editor: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-0",
+   109→  Viewer: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-0",
+   110→};
+   111→
+   112→const roleDescription: Record<string, string> = {
+   113→  Admin: "Full access — manage team, settings, and all documents",
+   114→  Editor: "Can edit documents, chat with AI, and review contracts",
+   115→  Viewer: "Can only view documents — no editing or management",
+   116→};
+   117→
+   118→// Status dot color
+   119→const statusDotClass: Record<string, string> = {
+   120→  Active: "bg-emerald-500",
+   121→  Invited: "bg-amber-500 badge-pulse",
+   122→  Inactive: "bg-stone-400 dark:bg-stone-500",
+   123→};
+   124→
+   125→// Activity icon mapping
+   126→const activityIconMap: Record<string, typeof Upload> = {
+   127→  upload: Upload,
+   128→  review: Eye,
+   129→  role: Shield,
+   130→  share: Share2,
+   131→  edit: Pencil,
+   132→  invite: UserPlus,
+   133→  remove: Trash2,
+   134→  view: Eye,
+   135→};
+   136→
+   137→// Permissions matrix
+   138→const permissions = [
+   139→  { action: "Upload Documents", Admin: true, Editor: true, Viewer: false },
+   140→  { action: "Review Contracts", Admin: true, Editor: true, Viewer: false },
+   141→  { action: "Edit Documents", Admin: true, Editor: true, Viewer: false },
+   142→  { action: "Delete Documents", Admin: true, Editor: false, Viewer: false },
+   143→  { action: "Share Documents", Admin: true, Editor: true, Viewer: false },
+   144→  { action: "Manage Team", Admin: true, Editor: false, Viewer: false },
+   145→];
+   146→
+   147→function formatTime(date: string) {
+   148→  const diff = Date.now() - new Date(date).getTime();
+   149→  const mins = Math.floor(diff / 60000);
+   150→  if (mins < 1) return "just now";
+   151→  if (mins < 60) return `${mins}m ago`;
+   152→  const hours = Math.floor(mins / 60);
+   153→  if (hours < 24) return `${hours}h ago`;
+   154→  const days = Math.floor(hours / 24);
+   155→  return `${days}d ago`;
+   156→}
+   157→
+   158→export function TeamView() {
+   159→  const [members, setMembers] = useState<TeamMember[]>([]);
+   160→  const [activity, setActivity] = useState<ActivityItem[]>([]);
+   161→  const [stats, setStats] = useState<TeamStats>({
+   162→    activeMembers: 0,
+   163→    pendingInvites: 0,
+   164→    documentsShared: 0,
+   165→    activityThisWeek: 0,
+   166→  });
+   167→  const [plan, setPlan] = useState("Free");
+   168→  const [loading, setLoading] = useState(true);
+   169→  const [inviteOpen, setInviteOpen] = useState(false);
+   170→  const [inviteForm, setInviteForm] = useState({
+   171→    email: "",
+   172→    role: "Editor" as "Admin" | "Editor" | "Viewer",
+   173→    message: "",
+   174→  });
+   175→  const [inviting, setInviting] = useState(false);
+   176→
+   177→  useEffect(() => {
+   178→    loadTeamData();
+   179→  }, []);
+   180→
+   181→  const loadTeamData = async () => {
+   182→    try {
+   183→      const res = await fetch("/api/team");
+   184→      const data = await res.json();
+   185→      if (!res.ok) throw new Error(data.error);
+   186→      setMembers(data.members);
+   187→      setActivity(data.activity);
+   188→      setStats(data.stats);
+   189→      setPlan(data.plan);
+   190→    } catch {
+   191→      toast.error("Failed to load team data");
+   192→    } finally {
+   193→      setLoading(false);
+   194→    }
+   195→  };
+   196→
+   197→  const handleInvite = async () => {
+   198→    if (!inviteForm.email.trim()) {
+   199→      toast.error("Please enter an email address");
+   200→      return;
+   201→    }
+   202→    setInviting(true);
+   203→    try {
+   204→      const res = await fetch("/api/team", {
+   205→        method: "POST",
+   206→        headers: { "Content-Type": "application/json" },
+   207→        body: JSON.stringify(inviteForm),
+   208→      });
+   209→      const data = await res.json();
+   210→      if (!res.ok) throw new Error(data.error);
+   211→      toast.success("Invite sent!");
+   212→      setInviteOpen(false);
+   213→      setInviteForm({ email: "", role: "Editor", message: "" });
+   214→      loadTeamData();
+   215→    } catch (error) {
+   216→      toast.error(
+   217→        error instanceof Error ? error.message : "Failed to send invite"
+   218→      );
+   219→    } finally {
+   220→      setInviting(false);
+   221→    }
+   222→  };
+   223→
+   224→  const handleChangeRole = async (memberId: string, newRole: string) => {
+   225→    try {
+   226→      const res = await fetch("/api/team", {
+   227→        method: "PATCH",
+   228→        headers: { "Content-Type": "application/json" },
+   229→        body: JSON.stringify({ memberId, role: newRole }),
+   230→      });
+   231→      const data = await res.json();
+   232→      if (!res.ok) throw new Error(data.error);
+   233→      toast.success(`Role updated to ${newRole}`);
+   234→      loadTeamData();
+   235→    } catch (error) {
+   236→      toast.error(
+   237→        error instanceof Error ? error.message : "Failed to update role"
+   238→      );
+   239→    }
+   240→  };
+   241→
+   242→  const handleRemoveMember = async (memberId: string) => {
+   243→    try {
+   244→      const res = await fetch("/api/team", {
+   245→        method: "DELETE",
+   246→        headers: { "Content-Type": "application/json" },
+   247→        body: JSON.stringify({ memberId }),
+   248→      });
+   249→      const data = await res.json();
+   250→      if (!res.ok) throw new Error(data.error);
+   251→      toast.success("Member removed");
+   252→      loadTeamData();
+   253→    } catch (error) {
+   254→      toast.error(
+   255→        error instanceof Error ? error.message : "Failed to remove member"
+   256→      );
+   257→    }
+   258→  };
+   259→
+   260→  if (loading) {
+   261→    return (
+   262→      <div className="flex items-center justify-center py-20">
+   263→        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+   264→      </div>
+   265→    );
+   266→  }
+   267→
+   268→  return (
+   269→    <div className="space-y-6 max-w-6xl mx-auto">
+   270→      {/* A. Team Overview Header */}
+   271→      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+   272→        <div>
+   273→          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight gradient-text">
+   274→            Team Workspace
+   275→          </h1>
+   276→          <p className="text-muted-foreground mt-1 flex items-center gap-2">
+   277→            <Users className="h-4 w-4" />
+   278→            {members.length} team members
+   279→          </p>
+   280→        </div>
+   281→        <div className="flex items-center gap-3">
+   282→          <Badge
+   283→            className={`text-xs font-semibold border-0 ${
+   284→              plan === "Enterprise"
+   285→                ? "gradient-bg text-white"
+   286→                : plan === "Pro"
+   287→                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+   288→                : "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300"
+   289→            }`}
+   290→          >
+   291→            {plan === "Enterprise" && <Crown className="h-3 w-3 mr-1" />}
+   292→            {plan} Plan
+   293→          </Badge>
+   294→          <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+   295→            <DialogTrigger asChild>
+   296→              <Button className="gradient-bg text-white">
+   297→                <UserPlus className="h-4 w-4 mr-2" />
+   298→                Invite Member
+   299→              </Button>
+   300→            </DialogTrigger>
+   301→            <DialogContent className="sm:max-w-md">
+   302→              <DialogHeader>
+   303→                <DialogTitle className="flex items-center gap-2">
+   304→                  <UserPlus className="h-5 w-5 text-primary" />
+   305→                  Invite Team Member
+   306→                </DialogTitle>
+   307→                <DialogDescription>
+   308→                  Send an invitation to join your team workspace
+   309→                </DialogDescription>
+   310→              </DialogHeader>
+   311→              <div className="space-y-4 py-2">
+   312→                <div className="space-y-2">
+   313→                  <Label>Email Address</Label>
+   314→                  <Input
+   315→                    value={inviteForm.email}
+   316→                    onChange={(e) =>
+   317→                      setInviteForm({ ...inviteForm, email: e.target.value })
+   318→                    }
+   319→                    placeholder="colleague@example.com"
+   320→                    className="glass-input"
+   321→                    type="email"
+   322→                  />
+   323→                </div>
+   324→                <div className="space-y-2">
+   325→                  <Label>Role</Label>
+   326→                  <Select
+   327→                    value={inviteForm.role}
+   328→                    onValueChange={(v) =>
+   329→                      setInviteForm({
+   330→                        ...inviteForm,
+   331→                        role: v as "Admin" | "Editor" | "Viewer",
+   332→                      })
+   333→                    }
+   334→                  >
+   335→                    <SelectTrigger className="glass-input">
+   336→                      <SelectValue />
+   337→                    </SelectTrigger>
+   338→                    <SelectContent>
+   339→                      <SelectItem value="Admin">
+   340→                        <div className="flex flex-col items-start">
+   341→                          <span className="font-medium">Admin</span>
+   342→                          <span className="text-xs text-muted-foreground">
+   343→                            {roleDescription.Admin}
+   344→                          </span>
+   345→                        </div>
+   346→                      </SelectItem>
+   347→                      <SelectItem value="Editor">
+   348→                        <div className="flex flex-col items-start">
+   349→                          <span className="font-medium">Editor</span>
+   350→                          <span className="text-xs text-muted-foreground">
+   351→                            {roleDescription.Editor}
+   352→                          </span>
+   353→                        </div>
+   354→                      </SelectItem>
+   355→                      <SelectItem value="Viewer">
+   356→                        <div className="flex flex-col items-start">
+   357→                          <span className="font-medium">Viewer</span>
+   358→                          <span className="text-xs text-muted-foreground">
+   359→                            {roleDescription.Viewer}
+   360→                          </span>
+   361→                        </div>
+   362→                      </SelectItem>
+   363→                    </SelectContent>
+   364→                  </Select>
+   365→                </div>
+   366→                <div className="space-y-2">
+   367→                  <Label>
+   368→                    Personal Message{" "}
+   369→                    <span className="text-muted-foreground font-normal">
+   370→                      (optional)
+   371→                    </span>
+   372→                  </Label>
+   373→                  <Textarea
+   374→                    value={inviteForm.message}
+   375→                    onChange={(e) =>
+   376→                      setInviteForm({ ...inviteForm, message: e.target.value })
+   377→                    }
+   378→                    placeholder="Add a personal note to the invitation..."
+   379→                    rows={3}
+   380→                    className="glass-input"
+   381→                  />
+   382→                </div>
+   383→              </div>
+   384→              <DialogFooter>
+   385→                <Button
+   386→                  variant="outline"
+   387→                  onClick={() => setInviteOpen(false)}
+   388→                >
+   389→                  Cancel
+   390→                </Button>
+   391→                <Button
+   392→                  onClick={handleInvite}
+   393→                  disabled={inviting}
+   394→                  className="gradient-bg text-white"
+   395→                >
+   396→                  {inviting ? (
+   397→                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+   398→                  ) : (
+   399→                    <Mail className="h-4 w-4 mr-2" />
+   400→                  )}
+   401→                  Send Invite
+   402→                </Button>
+   403→              </DialogFooter>
+   404→            </DialogContent>
+   405→          </Dialog>
+   406→        </div>
+   407→      </div>
+   408→
+   409→      {/* F. Quick Stats */}
+   410→      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+   411→        {[
+   412→          {
+   413→            label: "Active Members",
+   414→            value: stats.activeMembers,
+   415→            icon: Users,
+   416→            color: "text-primary",
+   417→            bg: "bg-primary/10",
+   418→          },
+   419→          {
+   420→            label: "Pending Invites",
+   421→            value: stats.pendingInvites,
+   422→            icon: Mail,
+   423→            color: "text-amber-600 dark:text-amber-400",
+   424→            bg: "bg-amber-100 dark:bg-amber-900/30",
+   425→          },
+   426→          {
+   427→            label: "Documents Shared",
+   428→            value: stats.documentsShared,
+   429→            icon: FileText,
+   430→            color: "text-emerald-600 dark:text-emerald-400",
+   431→            bg: "bg-emerald-100 dark:bg-emerald-900/30",
+   432→          },
+   433→          {
+   434→            label: "Activity This Week",
+   435→            value: stats.activityThisWeek,
+   436→            icon: Activity,
+   437→            color: "text-primary",
+   438→            bg: "bg-primary/10",
+   439→          },
+   440→        ].map((stat, i) => (
+   441→          <motion.div
+   442→            key={stat.label}
+   443→            initial={{ opacity: 0, scale: 0.9 }}
+   444→            animate={{ opacity: 1, scale: 1 }}
+   445→            transition={{ delay: i * 0.1, duration: 0.3 }}
+   446→            className="animate-scale-in"
+   447→          >
+   448→            <Card className="card-hover">
+   449→              <CardContent className="p-4 lg:p-6">
+   450→                <div className="flex items-center gap-3">
+   451→                  <div
+   452→                    className={`h-10 w-10 rounded-xl ${stat.bg} flex items-center justify-center shrink-0`}
+   453→                  >
+   454→                    <stat.icon className={`h-5 w-5 ${stat.color}`} />
+   455→                  </div>
+   456→                  <div>
+   457→                    <p className="text-2xl font-bold">{stat.value}</p>
+   458→                    <p className="text-xs text-muted-foreground">
+   459→                      {stat.label}
+   460→                    </p>
+   461→                  </div>
+   462→                </div>
+   463→              </CardContent>
+   464→            </Card>
+   465→          </motion.div>
+   466→        ))}
+   467→      </div>
+   468→
+   469→      {/* B. Team Members Table */}
+   470→      <Card className="glass-card">
+   471→        <CardHeader>
+   472→          <CardTitle className="text-lg flex items-center gap-2">
+   473→            <Users className="h-5 w-5 text-primary" />
+   474→            Team Members
+   475→          </CardTitle>
+   476→          <CardDescription>
+   477→            Manage your team members and their access levels
+   478→          </CardDescription>
+   479→        </CardHeader>
+   480→        <CardContent>
+   481→          <Table>
+   482→            <TableHeader>
+   483→              <TableRow>
+   484→                <TableHead>Member</TableHead>
+   485→                <TableHead className="hidden sm:table-cell">Email</TableHead>
+   486→                <TableHead>Role</TableHead>
+   487→                <TableHead className="hidden md:table-cell">Status</TableHead>
+   488→                <TableHead className="hidden lg:table-cell">
+   489→                  Last Active
+   490→                </TableHead>
+   491→                <TableHead className="text-right">Actions</TableHead>
+   492→              </TableRow>
+   493→            </TableHeader>
+   494→            <TableBody>
+   495→              <AnimatePresence>
+   496→                {members.map((member, i) => (
+   497→                  <motion.tr
+   498→                    key={member.id}
+   499→                    initial={{ opacity: 0, y: 20 }}
+   500→                    animate={{ opacity: 1, y: 0 }}
+   501→                    transition={{ delay: i * 0.05, duration: 0.3 }}
+   502→                    className="group card-hover"
+   503→                  >
+   504→                    <TableCell>
+   505→                      <div className="flex items-center gap-3">
+   506→                        <Avatar className="h-8 w-8">
+   507→                          <AvatarFallback className="gradient-bg text-white text-xs font-semibold">
+   508→                            {member.avatar}
+   509→                          </AvatarFallback>
+   510→                        </Avatar>
+   511→                        <span className="font-medium text-sm">
+   512→                          {member.name}
+   513→                        </span>
+   514→                      </div>
+   515→                    </TableCell>
+   516→                    <TableCell className="hidden sm:table-cell">
+   517→                      <span className="text-sm text-muted-foreground">
+   518→                        {member.email}
+   519→                      </span>
+   520→                    </TableCell>
+   521→                    <TableCell>
+   522→                      <Badge
+   523→                        className={`text-xs font-medium ${roleBadgeClass[member.role]}`}
+   524→                      >
+   525→                        {member.role === "Admin" && (
+   526→                          <Crown className="h-3 w-3 mr-1" />
+   527→                        )}
+   528→                        {member.role}
+   529→                      </Badge>
+   530→                    </TableCell>
+   531→                    <TableCell className="hidden md:table-cell">
+   532→                      <div className="flex items-center gap-2">
+   533→                        <div
+   534→                          className={`h-2 w-2 rounded-full ${statusDotClass[member.status]}`}
+   535→                        />
+   536→                        <span className="text-sm text-muted-foreground">
+   537→                          {member.status}
+   538→                        </span>
+   539→                      </div>
+   540→                    </TableCell>
+   541→                    <TableCell className="hidden lg:table-cell">
+   542→                      <span className="text-sm text-muted-foreground flex items-center gap-1">
+   543→                        <Clock className="h-3 w-3" />
+   544→                        {formatTime(member.lastActive)}
+   545→                      </span>
+   546→                    </TableCell>
+   547→                    <TableCell className="text-right">
+   548→                      <DropdownMenu>
+   549→                        <DropdownMenuTrigger asChild>
+   550→                          <Button
+   551→                            variant="ghost"
+   552→                            size="icon"
+   553→                            className="h-8 w-8"
+   554→                          >
+   555→                            <MoreHorizontal className="h-4 w-4" />
+   556→                          </Button>
+   557→                        </DropdownMenuTrigger>
+   558→                        <DropdownMenuContent align="end" className="w-48">
+   559→                          <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
+   560→                            Change Role
+   561→                          </div>
+   562→                          {(["Admin", "Editor", "Viewer"] as const).map(
+   563→                            (role) => (
+   564→                              <DropdownMenuItem
+   565→                                key={role}
+   566→                                onClick={() =>
+   567→                                  handleChangeRole(member.id, role)
+   568→                                }
+   569→                                disabled={member.role === role}
+   570→                                className="cursor-pointer"
+   571→                              >
+   572→                                <Badge
+   573→                                  className={`text-xs font-medium mr-2 ${roleBadgeClass[role]}`}
+   574→                                >
+   575→                                  {role}
+   576→                                </Badge>
+   577→                                {member.role === role && (
+   578→                                  <Check className="h-3 w-3 ml-auto text-primary" />
+   579→                                )}
+   580→                              </DropdownMenuItem>
+   581→                            )
+   582→                          )}
+   583→                          <DropdownMenuSeparator />
+   584→                          <DropdownMenuItem
+   585→                            onClick={() => handleRemoveMember(member.id)}
+   586→                            className="cursor-pointer text-red-600 focus:text-red-600"
+   587→                          >
+   588→                            <Trash2 className="h-4 w-4 mr-2" />
+   589→                            Remove Member
+   590→                          </DropdownMenuItem>
+   591→                        </DropdownMenuContent>
+   592→                      </DropdownMenu>
+   593→                    </TableCell>
+   594→                  </motion.tr>
+   595→                ))}
+   596→              </AnimatePresence>
+   597→            </TableBody>
+   598→          </Table>
+   599→        </CardContent>
+   600→      </Card>
+   601→
+   602→      {/* D. Role Permissions Matrix */}
+   603→      <Card className="glass-card">
+   604→        <CardHeader>
+   605→          <CardTitle className="text-lg flex items-center gap-2">
+   606→            <Shield className="h-5 w-5 text-primary" />
+   607→            Role Permissions
+   608→          </CardTitle>
+   609→          <CardDescription>
+   610→            Understand what each role can do in your team workspace
+   611→          </CardDescription>
+   612→        </CardHeader>
+   613→        <CardContent>
+   614→          <Accordion type="single" collapsible className="w-full">
+   615→            <AccordionItem value="permissions" className="border-0">
+   616→              <AccordionTrigger className="py-3 hover:no-underline">
+   617→                <span className="text-sm font-medium text-muted-foreground">
+   618→                  View Permission Matrix
+   619→                </span>
+   620→              </AccordionTrigger>
+   621→              <AccordionContent>
+   622→                <div className="rounded-lg border border-border/60 overflow-hidden">
+   623→                  <Table>
+   624→                    <TableHeader>
+   625→                      <TableRow className="bg-muted/30">
+   626→                        <TableHead className="font-semibold">Action</TableHead>
+   627→                        <TableHead className="text-center font-semibold">
+   628→                          Admin
+   629→                        </TableHead>
+   630→                        <TableHead className="text-center font-semibold">
+   631→                          Editor
+   632→                        </TableHead>
+   633→                        <TableHead className="text-center font-semibold">
+   634→                          Viewer
+   635→                        </TableHead>
+   636→                      </TableRow>
+   637→                    </TableHeader>
+   638→                    <TableBody>
+   639→                      {permissions.map((perm) => (
+   640→                        <TableRow key={perm.action}>
+   641→                          <TableCell className="font-medium text-sm">
+   642→                            {perm.action}
+   643→                          </TableCell>
+   644→                          {(["Admin", "Editor", "Viewer"] as const).map(
+   645→                            (role) => (
+   646→                              <TableCell
+   647→                                key={role}
+   648→                                className="text-center"
+   649→                              >
+   650→                                {perm[role] ? (
+   651→                                  <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 mx-auto" />
+   652→                                ) : (
+   653→                                  <X className="h-4 w-4 text-red-400 dark:text-red-500 mx-auto" />
+   654→                                )}
+   655→                              </TableCell>
+   656→                            )
+   657→                          )}
+   658→                        </TableRow>
+   659→                      ))}
+   660→                    </TableBody>
+   661→                  </Table>
+   662→                </div>
+   663→              </AccordionContent>
+   664→            </AccordionItem>
+   665→          </Accordion>
+   666→        </CardContent>
+   667→      </Card>
+   668→
+   669→      {/* E. Recent Team Activity */}
+   670→      <Card className="glass-card">
+   671→        <CardHeader>
+   672→          <CardTitle className="text-lg flex items-center gap-2">
+   673→            <Activity className="h-5 w-5 text-primary" />
+   674→            Recent Team Activity
+   675→          </CardTitle>
+   676→          <CardDescription>
+   677→            Latest actions by your team members
+   678→          </CardDescription>
+   679→        </CardHeader>
+   680→        <CardContent>
+   681→          {activity.length === 0 ? (
+   682→            <div className="py-8 text-center">
+   683→              <Activity className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
+   684→              <p className="text-sm text-muted-foreground">
+   685→                No recent activity
+   686→              </p>
+   687→            </div>
+   688→          ) : (
+   689→            <div className="max-h-64 overflow-y-auto scrollbar-thin space-y-3">
+   690→              <AnimatePresence>
+   691→                {activity.map((item, i) => {
+   692→                  const IconComp = activityIconMap[item.icon] || FileText;
+   693→                  return (
+   694→                    <motion.div
+   695→                      key={item.id}
+   696→                      initial={{ opacity: 0, x: -20 }}
+   697→                      animate={{ opacity: 1, x: 0 }}
+   698→                      transition={{ delay: i * 0.05, duration: 0.3 }}
+   699→                      className="flex items-start gap-3 p-3 rounded-xl border border-border/40 card-hover"
+   700→                    >
+   701→                      <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+   702→                        <IconComp className="h-4 w-4 text-primary" />
+   703→                      </div>
+   704→                      <div className="flex-1 min-w-0">
+   705→                        <p className="text-sm">
+   706→                          <span className="font-medium">{item.user}</span>{" "}
+   707→                          <span className="text-muted-foreground">
+   708→                            {item.action}
+   709→                          </span>{" "}
+   710→                          <span className="font-medium">{item.target}</span>
+   711→                        </p>
+   712→                        <p className="text-xs text-muted-foreground mt-0.5">
+   713→                          {formatTime(item.timestamp)}
+   714→                        </p>
+   715→                      </div>
+   716→                    </motion.div>
+   717→                  );
+   718→                })}
+   719→              </AnimatePresence>
+   720→            </div>
+   721→          )}
+   722→        </CardContent>
+   723→      </Card>
+   724→    </div>
+   725→  );
+   726→}
+   727→

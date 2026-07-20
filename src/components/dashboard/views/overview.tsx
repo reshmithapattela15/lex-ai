@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useState, useCallback } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   FileText,
   ShieldCheck,
@@ -20,6 +20,12 @@ import {
   FileSignature,
   Calendar,
   Eye,
+  Sparkles,
+  RefreshCw,
+  X,
+  Command,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
 import {
   Card,
@@ -53,6 +59,8 @@ const stats = [
     change: "+12%",
     icon: FileText,
     color: "from-amber-500 to-orange-500",
+    goal: 30,
+    trend: "up" as const,
   },
   {
     label: "Contracts Reviewed",
@@ -60,6 +68,8 @@ const stats = [
     change: "+8%",
     icon: ShieldCheck,
     color: "from-emerald-500 to-green-500",
+    goal: 25,
+    trend: "up" as const,
   },
   {
     label: "Risks Found",
@@ -67,6 +77,8 @@ const stats = [
     change: "+23%",
     icon: ShieldAlert,
     color: "from-red-500 to-rose-500",
+    goal: 50,
+    trend: "up" as const,
   },
   {
     label: "AI Chats",
@@ -74,6 +86,8 @@ const stats = [
     change: "+45%",
     icon: MessageSquare,
     color: "from-teal-500 to-emerald-500",
+    goal: 200,
+    trend: "up" as const,
   },
   {
     label: "Time Saved",
@@ -82,6 +96,8 @@ const stats = [
     change: "+15%",
     icon: Clock,
     color: "from-amber-500 to-yellow-500",
+    goal: 40,
+    trend: "up" as const,
   },
 ];
 
@@ -94,7 +110,7 @@ const quickActions = [
   { icon: Search, label: "Case Search", view: "cases" as const, color: "from-orange-500 to-red-500" },
 ];
 
-const expiringContracts = [
+const fallbackExpiringContracts = [
   { name: "Service Agreement - ABC Corp", expiryDate: "2025-02-15", daysLeft: 12, status: "urgent" as const },
   { name: "NDA - XYZ Ltd", expiryDate: "2025-03-01", daysLeft: 26, status: "warning" as const },
   { name: "Employment Contract - J. Smith", expiryDate: "2025-04-10", daysLeft: 66, status: "normal" as const },
@@ -118,13 +134,12 @@ const riskDistribution = [
   { name: "Critical", value: 2, color: "#7c2d12" },
 ];
 
-const documentTypes = [
-  { name: "NDA", count: 8 },
-  { name: "Employment", count: 5 },
-  { name: "Service", count: 4 },
-  { name: "Lease", count: 3 },
-  { name: "Partnership", count: 2 },
-  { name: "Others", count: 2 },
+const documentTypeData = [
+  { name: "NDA", count: 8, fill: "#8b4513" },
+  { name: "Employment", count: 5, fill: "#a0522d" },
+  { name: "Service", count: 4, fill: "#cd853f" },
+  { name: "Lease", count: 3, fill: "#deb887" },
+  { name: "Partnership", count: 2, fill: "#10b981" },
 ];
 
 const recentActivity = [
@@ -179,6 +194,21 @@ const recentUploads = [
 
 const legalTip = "Always include a force majeure clause in your contracts to protect against unforeseen circumstances that prevent fulfillment of obligations.";
 
+const liveActivityFeed = [
+  "NDA_Agreement.pdf was analyzed 2m ago",
+  "Risk detected in Service_Agreement.docx",
+  "Contract review completed for Employment_Contract.pdf",
+  "Vendor_Agreement_v1 vs v2 compared",
+  "New clause suggestion generated",
+  "Lease Agreement uploaded",
+];
+
+const keyboardShortcuts = [
+  { keys: "⌘K", label: "Search" },
+  { keys: "⌘N", label: "New Chat" },
+  { keys: "⌘U", label: "Upload" },
+];
+
 function getExpiryStatusConfig(status: "urgent" | "warning" | "normal" | "safe") {
   switch (status) {
     case "urgent":
@@ -192,10 +222,173 @@ function getExpiryStatusConfig(status: "urgent" | "warning" | "normal" | "safe")
   }
 }
 
+/* ───── Live Activity Ticker ───── */
+function LiveActivityTicker() {
+  const items = [...liveActivityFeed, ...liveActivityFeed];
+  return (
+    <div className="relative overflow-hidden rounded-xl glass-card py-2">
+      {/* Left gradient overlay */}
+      <div className="absolute left-0 top-0 bottom-0 w-12 bg-gradient-to-r from-background to-transparent z-10 pointer-events-none" />
+      {/* Right gradient overlay */}
+      <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent z-10 pointer-events-none" />
+      <div className="flex items-center gap-2 px-3">
+        <div className="shrink-0 flex items-center gap-1.5 z-10">
+          <div className="dot-pulse" />
+          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Live</span>
+        </div>
+        <div className="overflow-hidden flex-1">
+          <div className="animate-ticker flex items-center whitespace-nowrap">
+            {items.map((item, i) => (
+              <span key={i} className="flex items-center gap-2 mx-4 text-xs text-muted-foreground">
+                <span className="text-primary/40">•</span>
+                {item}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───── AI Document Summary ───── */
+function AISummaryCard() {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefresh = useCallback(() => {
+    setIsRefreshing(true);
+    setTimeout(() => setIsRefreshing(false), 1500);
+  }, []);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.1 }}
+    >
+      <Card className="glass-card overflow-hidden relative">
+        {/* Gradient border effect */}
+        <div className="absolute inset-0 rounded-xl p-[1px] bg-gradient-to-r from-primary/40 via-accent/30 to-primary/10 pointer-events-none" style={{ mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)", maskComposite: "exclude", WebkitMaskComposite: "xor" }} />
+        <CardContent className="p-4 relative">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-accent/20">
+              <Sparkles className="h-5 w-5 text-primary animate-sparkle" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-sm font-semibold gradient-text">AI Summary</h4>
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-primary/10 text-primary border-primary/20">
+                    Today
+                  </Badge>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-muted-foreground hover:text-foreground"
+                  onClick={handleRefresh}
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />
+                </Button>
+              </div>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                You have <span className="font-semibold text-foreground">3 contracts expiring</span> this month,{" "}
+                <span className="font-semibold text-red-500 dark:text-red-400">2 high-risk clauses</span> need attention, and{" "}
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">1 new document</span> was uploaded today.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
+
+/* ───── Keyboard Shortcut Hints ───── */
+function KeyboardShortcuts() {
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(false), 5000);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 20, scale: 0.95 }}
+        transition={{ duration: 0.3, delay: 1.5 }}
+        className="fixed bottom-6 right-6 z-50 glass-strong rounded-xl p-3 shadow-xl border border-border/40"
+      >
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Shortcuts</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground"
+            onClick={() => setVisible(false)}
+          >
+            <X className="h-3 w-3" />
+          </Button>
+        </div>
+        <div className="space-y-1.5">
+          {keyboardShortcuts.map((shortcut) => (
+            <div key={shortcut.keys} className="flex items-center gap-2 text-xs">
+              <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border/60 font-mono text-[10px] text-muted-foreground">
+                {shortcut.keys}
+              </kbd>
+              <span className="text-muted-foreground">{shortcut.label}</span>
+            </div>
+          ))}
+        </div>
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
 export function OverviewView() {
   const { setDashboardView } = useAppStore();
   const [animatedStats, setAnimatedStats] = useState<Record<string, number>>({});
+  const [expiringContracts, setExpiringContracts] = useState(fallbackExpiringContracts);
+  const [summaryRefreshKey, setSummaryRefreshKey] = useState(0);
 
+  // Fetch real documents for expiry tracker
+  useEffect(() => {
+    async function fetchDocuments() {
+      try {
+        const res = await fetch("/api/documents/list");
+        if (res.ok) {
+          const data = await res.json();
+          const docs = data.documents as Array<{ id: string; originalName: string; expiryDate?: string | null }>;
+          const withExpiry = docs.filter((d) => d.expiryDate);
+          if (withExpiry.length > 0) {
+            const now = new Date();
+            const contracts = withExpiry.map((doc) => {
+              const expiry = new Date(doc.expiryDate!);
+              const daysLeft = Math.max(0, Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+              const status: "urgent" | "warning" | "normal" | "safe" = daysLeft <= 14 ? "urgent" : daysLeft <= 30 ? "warning" : daysLeft <= 90 ? "normal" : "safe";
+              return {
+                name: doc.originalName,
+                expiryDate: doc.expiryDate!,
+                daysLeft,
+                status,
+              };
+            });
+            setExpiringContracts(contracts);
+          }
+        }
+      } catch {
+        // Fallback data already set
+      }
+    }
+    fetchDocuments();
+  }, []);
+
+  // Animate stats
   useEffect(() => {
     const targets: Record<string, number> = {};
     stats.forEach((s) => {
@@ -223,7 +416,7 @@ export function OverviewView() {
   }, []);
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto mesh-bg min-h-screen p-1">
+    <div className="space-y-6 max-w-7xl mx-auto mesh-bg min-h-screen p-1">
       {/* Welcome Header */}
       <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -247,6 +440,12 @@ export function OverviewView() {
           Upload Document
         </Button>
       </motion.div>
+
+      {/* F. Live Activity Feed Ticker */}
+      <LiveActivityTicker />
+
+      {/* A. AI Document Summary Widget */}
+      <AISummaryCard key={summaryRefreshKey} />
 
       {/* Quick Actions */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -274,44 +473,74 @@ export function OverviewView() {
         ))}
       </div>
 
-      {/* Stats Cards */}
+      {/* C. Enhanced Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        {stats.map((stat, i) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.05 }}
-          >
-            <Card className="card-hover relative overflow-hidden">
-              <div
-                className={`absolute top-0 right-0 h-24 w-24 rounded-full bg-gradient-to-br ${stat.color} opacity-10 blur-2xl card-glow`}
-              />
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
-                  <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${stat.color} text-white shadow-md`}
-                  >
-                    <stat.icon className="h-5 w-5" />
+        {stats.map((stat, i) => {
+          const progressPercent = Math.round((stat.value / stat.goal) * 100);
+          return (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+            >
+              <Card className="card-hover stat-card-border relative overflow-hidden group">
+                <div
+                  className={`absolute top-0 right-0 h-24 w-24 rounded-full bg-gradient-to-br ${stat.color} opacity-10 blur-2xl card-glow`}
+                />
+                {/* Sparkle decoration top-right */}
+                <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                  <Sparkles className="h-3.5 w-3.5 text-primary/40 animate-sparkle" />
+                </div>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${stat.color} text-white shadow-md`}
+                    >
+                      <stat.icon className="h-5 w-5" />
+                    </div>
+                    <Badge variant="secondary" className="gap-1">
+                      {stat.trend === "up" ? (
+                        <TrendingUp className="h-3 w-3 text-emerald-500" />
+                      ) : (
+                        <TrendingDown className="h-3 w-3 text-red-500" />
+                      )}
+                      <span className={stat.trend === "up" ? "text-emerald-600" : "text-red-600"}>
+                        {stat.change}
+                      </span>
+                    </Badge>
                   </div>
-                  <Badge variant="secondary" className="text-emerald-600 gap-1">
-                    <ArrowUpRight className="h-3 w-3" />
-                    {stat.change}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {animatedStats[stat.label] ?? 0}
-                  {stat.suffix}
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {stat.label}
-                </p>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
+                </CardHeader>
+                <CardContent>
+                  <div className="stat-glow inline-block">
+                    <div className="text-2xl font-bold">
+                      {animatedStats[stat.label] ?? 0}
+                      {stat.suffix}
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {stat.label}
+                  </p>
+                  {/* Progress bar under stat */}
+                  <div className="mt-2">
+                    <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1">
+                      <span>Monthly goal</span>
+                      <span>{progressPercent}%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+                      <motion.div
+                        className={`h-full rounded-full bg-gradient-to-r ${stat.color}`}
+                        initial={{ width: 0 }}
+                        animate={{ width: `${Math.min(progressPercent, 100)}%` }}
+                        transition={{ delay: i * 0.05 + 0.5, duration: 0.8, ease: "easeOut" }}
+                      />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          );
+        })}
       </div>
 
       {/* Charts Row - with glass card effect */}
@@ -414,10 +643,58 @@ export function OverviewView() {
         </Card>
       </div>
 
+      {/* B. Document Type Distribution Bar Chart */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3, duration: 0.5 }}
+      >
+        <Card className="glass-card">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Document Types</CardTitle>
+                <CardDescription>Distribution by category</CardDescription>
+              </div>
+              <Badge variant="secondary" className="gap-1">
+                <FileText className="h-3 w-3" />
+                22 docs
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart
+                data={documentTypeData}
+                layout="vertical"
+                margin={{ top: 0, right: 20, left: 10, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border/40" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 12 }} />
+                <YAxis type="category" dataKey="name" tick={{ fontSize: 12 }} width={90} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--popover)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "12px",
+                    fontSize: "12px",
+                  }}
+                />
+                <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={24}>
+                  {documentTypeData.map((entry, index) => (
+                    <Cell key={`bar-${index}`} fill={entry.fill} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </motion.div>
+
       {/* Bottom Row - Contract Expiry + Recent Activity */}
       <div className="grid lg:grid-cols-3 gap-4">
-        {/* Contract Expiry Tracker */}
-        <Card className="lg:col-span-1">
+        {/* D. Enhanced Contract Expiry Tracker */}
+        <Card className="lg:col-span-1 glass-card">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -436,49 +713,57 @@ export function OverviewView() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3 max-h-72 overflow-y-auto scrollbar-thin">
-              {expiringContracts.map((contract, i) => {
-                const config = getExpiryStatusConfig(contract.status);
-                const maxDays = 120;
-                const progressPercent = Math.max(0, Math.min(100, ((maxDays - contract.daysLeft) / maxDays) * 100));
-                return (
-                  <motion.div
-                    key={contract.name}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.08 }}
-                    className={`p-3 rounded-xl border ${config.border} ${config.bg} space-y-2`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-medium leading-tight truncate">{contract.name}</p>
-                      <Badge variant="outline" className={`shrink-0 text-[10px] px-1.5 py-0 ${config.badgeClass}`}>
-                        {config.label}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {contract.daysLeft} days left
-                      </span>
-                      <span>{contract.expiryDate}</span>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
-                      <motion.div
-                        className={`h-full rounded-full ${config.barColor}`}
-                        initial={{ width: 0 }}
-                        animate={{ width: `${progressPercent}%` }}
-                        transition={{ delay: i * 0.08 + 0.3, duration: 0.6, ease: "easeOut" }}
-                      />
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
+            {expiringContracts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center">
+                <Calendar className="h-10 w-10 text-muted-foreground/40 mb-3" />
+                <p className="text-sm text-muted-foreground">No expiring contracts</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">Upload documents with expiry dates to track them here</p>
+              </div>
+            ) : (
+              <div className="space-y-3 max-h-72 overflow-y-auto scrollbar-thin">
+                {expiringContracts.map((contract, i) => {
+                  const config = getExpiryStatusConfig(contract.status);
+                  const maxDays = 120;
+                  const progressPercent = Math.max(0, Math.min(100, ((maxDays - contract.daysLeft) / maxDays) * 100));
+                  return (
+                    <motion.div
+                      key={contract.name}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.08 }}
+                      className={`p-3 rounded-xl border ${config.border} ${config.bg} space-y-2`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-medium leading-tight truncate">{contract.name}</p>
+                        <Badge variant="outline" className={`shrink-0 text-[10px] px-1.5 py-0 ${config.badgeClass}`}>
+                          {config.label}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {contract.daysLeft} days left
+                        </span>
+                        <span>{contract.expiryDate}</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+                        <motion.div
+                          className={`h-full rounded-full ${config.barColor}`}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${progressPercent}%` }}
+                          transition={{ delay: i * 0.08 + 0.3, duration: 0.6, ease: "easeOut" }}
+                        />
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
           </CardContent>
         </Card>
 
         {/* Recent Activity */}
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 glass-card">
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>Recent Activity</CardTitle>
@@ -608,6 +893,9 @@ export function OverviewView() {
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* E. Keyboard Shortcut Hints */}
+      <KeyboardShortcuts />
     </div>
   );
 }

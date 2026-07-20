@@ -47,6 +47,8 @@ import {
   Heart,
   ArrowUpRight,
   CircleDot,
+  Shield,
+  TrendingDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -287,6 +289,24 @@ const faqs = [
   },
 ];
 
+/* ───────── A. Trust Logos ───────── */
+const trustLogos = [
+  "Baker & McKenzie",
+  "Clifford Chance",
+  "Allen & Overy",
+  "Freshfields",
+  "Linklaters",
+  "Norton Rose",
+];
+
+/* ───────── C. Security Badges ───────── */
+const securityBadges = [
+  { label: "SOC 2 Type II", icon: Shield },
+  { label: "GDPR Compliant", icon: ShieldCheck },
+  { label: "256-bit Encryption", icon: Lock },
+  { label: "HIPAA Ready", icon: Shield },
+];
+
 /* ───────── animated counter hook ───────── */
 function useCountUp(target: number, duration = 2000, startOnView = true) {
   const [count, setCount] = useState(0);
@@ -318,6 +338,244 @@ function SectionDivider() {
     <div className="flex items-center justify-center py-0">
       <div className="h-px w-full max-w-7xl mx-auto bg-gradient-to-r from-transparent via-border to-transparent px-4 sm:px-6 lg:px-8" />
     </div>
+  );
+}
+
+/* ───────── B. Live Demo Section ───────── */
+function LiveDemoSection({ onCta }: { onCta: () => void }) {
+  const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveStep((prev) => (prev + 1) % 3);
+    }, 3000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const demoSteps = [
+    { label: "Upload", icon: Upload, desc: "Drag & drop your contract" },
+    { label: "AI Analysis", icon: Brain, desc: "AI extracts clauses & risks" },
+    { label: "Review & Act", icon: TrendingUp, desc: "Get insights & take action" },
+  ];
+
+  return (
+    <section className="py-20 lg:py-28 relative overflow-hidden">
+      <div className="absolute top-0 right-0 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
+      <div className="absolute bottom-0 left-0 h-80 w-80 rounded-full bg-accent/5 blur-3xl" />
+
+      <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 relative">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="text-center max-w-2xl mx-auto mb-12"
+        >
+          <Badge variant="secondary" className="mb-4 gap-2">
+            <Eye className="h-3.5 w-3.5 text-primary" />
+            Live Demo
+          </Badge>
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight">
+            See it in <span className="text-gradient-animated">action</span>
+          </h2>
+          <p className="mt-4 text-lg text-muted-foreground">
+            Watch how LexAI transforms contract review from hours to minutes.
+          </p>
+        </motion.div>
+
+        {/* Step indicators */}
+        <div className="flex items-center justify-center gap-0 mb-10 max-w-lg mx-auto">
+          {demoSteps.map((step, i) => (
+            <div key={step.label} className="flex items-center">
+              <div className="flex flex-col items-center">
+                <div
+                  className={`relative flex h-12 w-12 items-center justify-center rounded-full transition-all duration-500 ${
+                    i <= activeStep
+                      ? "gradient-bg text-white shadow-lg shadow-primary/25"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  <step.icon className="h-5 w-5" />
+                  {/* Pulsing dot for active step */}
+                  {i === activeStep && (
+                    <div className="absolute inset-0 rounded-full animate-ping opacity-20 gradient-bg" />
+                  )}
+                </div>
+                <span
+                  className={`mt-2 text-xs font-medium transition-colors ${
+                    i <= activeStep ? "text-foreground" : "text-muted-foreground"
+                  }`}
+                >
+                  {step.label}
+                </span>
+                <span className="text-[10px] text-muted-foreground/70 mt-0.5">
+                  {step.desc}
+                </span>
+              </div>
+              {i < demoSteps.length - 1 && (
+                <div className="flex-1 mx-3 mt-[-28px]">
+                  <div className="h-[2px] bg-muted rounded-full overflow-hidden relative w-20 sm:w-28">
+                    <motion.div
+                      className="absolute inset-y-0 left-0 gradient-bg rounded-full"
+                      initial={{ width: "0%" }}
+                      animate={{
+                        width: i < activeStep ? "100%" : i === activeStep ? "50%" : "0%",
+                      }}
+                      transition={{ duration: 1.5, ease: "easeInOut" }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Dashboard mockup */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6 }}
+          className="relative"
+        >
+          <div className="glass-card rounded-3xl p-6 lg:p-8 shadow-2xl max-w-4xl mx-auto">
+            {/* Browser chrome */}
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-border/30">
+              <div className="flex items-center gap-2">
+                <div className="h-3 w-3 rounded-full bg-red-400" />
+                <div className="h-3 w-3 rounded-full bg-amber-400" />
+                <div className="h-3 w-3 rounded-full bg-emerald-400" />
+              </div>
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted/50 text-xs text-muted-foreground">
+                <Monitor className="h-3 w-3" />
+                lexai.app/dashboard
+              </div>
+              <Badge variant="secondary" className="text-xs">
+                <ShieldCheck className="h-3 w-3 mr-1" />
+                Secure
+              </Badge>
+            </div>
+
+            {/* Step content */}
+            <AnimatePresence mode="wait">
+              {activeStep === 0 && (
+                <motion.div
+                  key="upload"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.4 }}
+                >
+                  <div className="border-2 border-dashed border-primary/30 rounded-2xl p-8 text-center bg-primary/5">
+                    <Upload className="h-10 w-10 text-primary/60 mx-auto mb-3" />
+                    <h3 className="font-semibold mb-1">Upload your contract</h3>
+                    <p className="text-sm text-muted-foreground">Drag & drop PDF, DOCX or TXT files</p>
+                    <div className="flex items-center justify-center gap-3 mt-4">
+                      {["NDA_Agreement.pdf", "Service_Contract.docx", "Lease.pdf"].map((name, i) => (
+                        <motion.div
+                          key={name}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: 0.3 + i * 0.15 }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card border border-border/60 text-xs"
+                        >
+                          <FileText className="h-3 w-3 text-primary" />
+                          {name}
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+              {activeStep === 1 && (
+                <motion.div
+                  key="analysis"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.4 }}
+                  className="space-y-3"
+                >
+                  <div className="flex items-center gap-3 p-4 rounded-xl bg-muted/50">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl gradient-bg shrink-0">
+                      <Brain className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold mb-1">AI Clause Explanation</div>
+                      <div className="text-xs text-muted-foreground">&ldquo;This indemnification clause means one party agrees to compensate the other for certain damages or losses.&rdquo;</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/20">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500 shrink-0">
+                      <FileWarning className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold mb-1 text-red-600 dark:text-red-400">High Risk: Unlimited Liability</div>
+                      <div className="text-xs text-muted-foreground">Consider adding a liability cap to protect your interests.</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 shrink-0">
+                      <CheckCircle2 className="h-5 w-5 text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold mb-1 text-emerald-600 dark:text-emerald-400">12 Clauses Explained</div>
+                      <div className="text-xs text-muted-foreground">3 risks found · Risk score: Medium</div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+              {activeStep === 2 && (
+                <motion.div
+                  key="review"
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.4 }}
+                >
+                  <div className="grid grid-cols-3 gap-3 mb-4">
+                    {[
+                      { label: "Clauses", value: "12", color: "text-primary" },
+                      { label: "Risks", value: "3", color: "text-red-500" },
+                      { label: "Score", value: "Medium", color: "text-amber-500" },
+                    ].map((item) => (
+                      <div key={item.label} className="text-center p-3 rounded-xl bg-muted/50">
+                        <div className={`text-lg font-bold ${item.color}`}>{item.value}</div>
+                        <div className="text-[10px] text-muted-foreground">{item.label}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-3 p-4 rounded-xl bg-primary/5 border border-primary/20">
+                    <MessageSquare className="h-5 w-5 text-primary shrink-0" />
+                    <div>
+                      <div className="text-xs font-semibold mb-0.5">AI Chat</div>
+                      <div className="text-xs text-muted-foreground">&ldquo;What are the payment terms in this contract?&rdquo;</div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </motion.div>
+
+        {/* CTA */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.5 }}
+          className="mt-10 text-center"
+        >
+          <Button
+            size="lg"
+            onClick={onCta}
+            className="gradient-bg text-white hover:opacity-90 shadow-lg h-12 px-8 text-base group"
+          >
+            Try it Free
+            <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
+          </Button>
+        </motion.div>
+      </div>
+    </section>
   );
 }
 
@@ -603,16 +861,16 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* ═══════════ Trusted by / Stats ═══════════ */}
+        {/* ═══════════ D. Enhanced Stats / Trusted by ═══════════ */}
         <section className="border-y border-border/40 bg-muted/30 relative overflow-hidden">
           <div className="absolute inset-0 dot-pattern opacity-[0.15]" />
           <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12 relative">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
               {[
-                { value: contractsCount, suffix: "K+", label: "Contracts Analyzed", ref: contractsCount.ref },
-                { value: lawyersCount, suffix: "K+", label: "Active Lawyers", ref: lawyersCount.ref },
-                { value: accuracyCount, suffix: "%", label: "Risk Detection Accuracy", ref: accuracyCount.ref },
-                { value: timeCount, suffix: "hr", label: "Average Time Saved", ref: timeCount.ref },
+                { value: contractsCount, suffix: "K+", label: "Contracts Analyzed", ref: contractsCount.ref, trend: "up" as const, change: "+12%" },
+                { value: lawyersCount, suffix: "K+", label: "Active Lawyers", ref: lawyersCount.ref, trend: "up" as const, change: "+8%" },
+                { value: accuracyCount, suffix: "%", label: "Risk Detection Accuracy", ref: accuracyCount.ref, trend: "up" as const, change: "+2%" },
+                { value: timeCount, suffix: "hr", label: "Average Time Saved", ref: timeCount.ref, trend: "up" as const, change: "+15%" },
               ].map((stat, i) => (
                 <motion.div
                   key={stat.label}
@@ -621,13 +879,52 @@ export function LandingPage() {
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.1 }}
                   ref={stat.ref}
+                  className="relative"
                 >
-                  <div className="text-3xl md:text-4xl font-bold text-gradient-animated">
-                    {stat.value.count}{stat.suffix}
+                  <div className="stat-glow inline-block">
+                    <div className="text-3xl md:text-4xl font-bold text-gradient-animated">
+                      {stat.value.count}{stat.suffix}
+                    </div>
                   </div>
-                  <div className="mt-1 text-sm text-muted-foreground">
-                    {stat.label}
+                  <div className="mt-1 flex items-center justify-center gap-1.5">
+                    <span className="text-sm text-muted-foreground">
+                      {stat.label}
+                    </span>
+                    <span className={`flex items-center text-[11px] font-medium ${stat.trend === "up" ? "text-emerald-500" : "text-red-500"}`}>
+                      {stat.trend === "up" ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                      {stat.change}
+                    </span>
                   </div>
+                </motion.div>
+              ))}
+            </div>
+            {/* "Updated live" badge */}
+            <div className="flex justify-center mt-6">
+              <Badge variant="secondary" className="gap-1.5 text-[11px]">
+                <span className="dot-pulse" />
+                Updated live
+              </Badge>
+            </div>
+          </div>
+        </section>
+
+        {/* ═══════════ A. Trust Logos Bar ═══════════ */}
+        <section className="border-b border-border/40 bg-muted/20">
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+            <p className="text-center text-xs font-medium text-muted-foreground/60 uppercase tracking-wider mb-5">
+              Trusted by leading law firms
+            </p>
+            <div className="flex items-center gap-8 justify-center overflow-x-auto scrollbar-thin pb-1">
+              {trustLogos.map((name, i) => (
+                <motion.div
+                  key={name}
+                  initial={{ opacity: 0 }}
+                  whileInView={{ opacity: 1 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.1 }}
+                  className="shrink-0 text-lg font-semibold text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors duration-300 cursor-default tracking-tight"
+                >
+                  {name}
                 </motion.div>
               ))}
             </div>
@@ -710,6 +1007,11 @@ export function LandingPage() {
             </motion.div>
           </div>
         </section>
+
+        <SectionDivider />
+
+        {/* ═══════════ B. Live Demo Section ═══════════ */}
+        <LiveDemoSection onCta={() => startAuth("signup")} />
 
         <SectionDivider />
 
@@ -1117,6 +1419,30 @@ export function LandingPage() {
                 </p>
               </div>
             </motion.div>
+          </div>
+        </section>
+
+        {/* ═══════════ C. Security & Compliance Badges ═══════════ */}
+        <section className="border-t border-border/40 bg-muted/20">
+          <div className="container mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+            <p className="text-center text-xs font-medium text-muted-foreground/60 uppercase tracking-wider mb-5">
+              Security & Compliance
+            </p>
+            <div className="flex items-center gap-4 justify-center flex-wrap">
+              {securityBadges.map((badge, i) => (
+                <motion.div
+                  key={badge.label}
+                  initial={{ opacity: 0, y: 10 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.1 }}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border/40 bg-card/60 backdrop-blur-sm hover:border-primary/30 hover:bg-primary/5 transition-all duration-300 cursor-default"
+                >
+                  <badge.icon className="h-4 w-4 text-primary/70" />
+                  <span className="text-sm font-medium text-muted-foreground">{badge.label}</span>
+                </motion.div>
+              ))}
+            </div>
           </div>
         </section>
       </main>

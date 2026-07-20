@@ -12,6 +12,7 @@ import {
   FileText,
   ShieldAlert,
   GitCompare,
+  Share2,
   Search,
   FileSignature,
   History,
@@ -31,6 +32,8 @@ import {
   Sparkles,
   Languages,
   BookOpen,
+  CalendarDays,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +71,7 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { id: "review", label: "Contract Review", icon: FileText },
       { id: "risk", label: "Risk Detection", icon: ShieldAlert },
       { id: "compare", label: "Compare Contracts", icon: GitCompare },
+      { id: "shares", label: "Document Sharing", icon: Share2 },
     ],
   },
   {
@@ -77,6 +81,7 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { id: "dictionary", label: "Legal Dictionary", icon: BookOpen },
       { id: "notices", label: "Legal Notices", icon: FileSignature },
       { id: "translate", label: "Translation", icon: Languages },
+      { id: "calendar", label: "Calendar", icon: CalendarDays },
       { id: "insights", label: "AI Insights", icon: TrendingUp },
       { id: "history", label: "History", icon: History },
     ],
@@ -84,6 +89,8 @@ const navSections: { title: string; items: NavItem[] }[] = [
   {
     title: "Account",
     items: [
+      { id: "team", label: "Team Workspace", icon: Users },
+      { id: "notifications", label: "Notifications", icon: Bell },
       { id: "settings", label: "Settings", icon: Settings },
       { id: "profile", label: "Profile", icon: User },
     ],
@@ -98,8 +105,23 @@ interface SidebarProps {
 
 export function DashboardSidebar({ collapsed, onToggle, onNavigate }: SidebarProps) {
   const { dashboardView, setDashboardView } = useAppStore();
-  const [unreadNotifs, setUnreadNotifs] = useState(3);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadUnread = async () => {
+      try {
+        const res = await fetch("/api/notifications?read=false");
+        const data = await res.json();
+        setUnreadNotifs((data.notifications || []).length);
+      } catch {
+        // ignore
+      }
+    };
+    loadUnread();
+    const interval = setInterval(loadUnread, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <div
@@ -146,6 +168,7 @@ export function DashboardSidebar({ collapsed, onToggle, onNavigate }: SidebarPro
             )}
             {section.items.map((item) => {
               const isActive = dashboardView === item.id;
+              const isNotifBadge = item.id === "notifications" && unreadNotifs > 0;
               return (
                 <button
                   key={item.id}
@@ -192,10 +215,18 @@ export function DashboardSidebar({ collapsed, onToggle, onNavigate }: SidebarPro
                       {item.badge}
                     </Badge>
                   )}
+                  {!collapsed && isNotifBadge && (
+                    <Badge className="text-xs relative z-10 gradient-bg text-white badge-pulse">
+                      {unreadNotifs}
+                    </Badge>
+                  )}
                   {collapsed && (
                     <div className="absolute left-full ml-2 px-2 py-1 bg-popover border border-border rounded-md text-xs opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50 shadow-lg">
                       {item.label}
                     </div>
+                  )}
+                  {collapsed && isNotifBadge && (
+                    <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500 badge-pulse" />
                   )}
                 </button>
               );
