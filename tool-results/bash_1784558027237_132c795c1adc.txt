@@ -1,0 +1,878 @@
+# LexAI – AI Legal Assistant Project Worklog
+
+## Project Overview
+Building a premium AI Legal Assistant SaaS application (LexAI) with brown color theme.
+
+## Tech Stack
+- Next.js 16 App Router + TypeScript
+- Prisma ORM (SQLite)
+- Tailwind CSS 4 + shadcn/ui
+- Framer Motion animations
+- z-ai-web-dev-sdk for AI (LLM)
+- Brown color theme (primary brown, emerald accent)
+
+---
+
+Task ID: 1
+Agent: Main Agent (Z.ai Code)
+Task: Set up project foundation - design system, database, auth, landing page, dashboard shell
+
+Work Log:
+- Created brown color theme design system in globals.css (OKLCH colors, glassmorphism, gradients, animations)
+- Updated layout.tsx with LexAI metadata, ThemeProvider, fonts, Sonner toaster
+- Defined comprehensive Prisma schema (User, Document, Clause, Risk, TimelineEvent, Chat, Message, CaseLaw, LegalNotice, Comparison, Notification, HistoryItem, Settings)
+- Pushed schema to SQLite database
+- Created auth system (hashPassword, createSession, getCurrentUser) using cookie-based sessions
+- Created AI helper (aiChat, aiJSON) with z-ai-web-dev-sdk and legal prompts
+- Created Zustand store for app navigation (landing/auth/dashboard views)
+- Built comprehensive landing page (Hero, Stats, Features, How it Works, Industries, Pricing, Testimonials, FAQ, CTA, Footer)
+- Built auth view (login/signup with Google button, form validation)
+- Built dashboard shell (sidebar with nav sections, topbar with search/theme/notifications/profile, command palette)
+- Built overview dashboard (animated stat cards, area chart, pie chart, bar chart, recent activity, recent uploads table)
+- Built upload view (drag-and-drop, progress bars, document list)
+- Created auth API routes (signup, login, logout, me)
+- Created document upload/list API routes with AI metadata extraction
+
+Stage Summary:
+- Foundation complete: design system, database, auth, landing page, dashboard shell, overview, upload
+- Brown color theme applied throughout (primary brown #8b4513, emerald accent)
+- App uses client-side view switching (landing -> auth -> dashboard) via Zustand store
+- All API routes use cookie-based auth sessions
+- AI features use z-ai-web-dev-sdk (LLM) with structured JSON prompts
+- Remaining: chat, review, risk, compare, cases, notices, insights, history, settings, profile views + their API routes
+
+---
+Task ID: 2
+Agent: Main Agent (Z.ai Code)
+Task: Complete all dashboard views, AI API routes, fix auth, and verify end-to-end
+
+Work Log:
+- Created all 12 dashboard views: overview, upload, chat, review, risk, compare, cases, notices, insights, history, settings, profile
+- Created all AI API routes: documents/upload, documents/list, documents/analyze (clauses/summary/timeline/translate/clause_suggestion), chat, risks, compare, cases, notices, insights, history, notifications, settings
+- Fixed Next.js 16 async cookies() issue (must await cookies() call)
+- Fixed in-memory session persistence by switching to stateless HMAC-signed tokens stored in cookie
+- Fixed await on setSessionCookie in login/signup routes
+- Fixed Select component empty string value error in chat view (used "none" instead)
+- Fixed useMounted hook to avoid setState-in-effect lint error
+- Built command palette with keyboard shortcut (Cmd+K)
+- Verified end-to-end with agent-browser:
+  - Landing page renders with all sections (Hero, Features, How it Works, Industries, Pricing, Testimonials, FAQ, CTA, Footer)
+  - Signup flow works, creates user in DB, sets session cookie
+  - Login flow works with stateless tokens
+  - Dashboard renders with sidebar, topbar, animated stats, charts
+  - AI Chat works end-to-end: sent message, received AI response (RAG-style "couldn't find in document" when no doc selected)
+  - All API routes return 200 (auth working correctly)
+
+Stage Summary:
+- ALL features implemented and verified working
+- Brown color theme applied throughout (primary brown #8b4513, emerald accent #10b981)
+- AI integration uses z-ai-web-dev-sdk (LLM) with structured JSON prompts for document intelligence, clause explanation, risk detection, comparison, case search, legal notices, translation, timeline, summaries, and chat
+- State authentication with HMAC-signed cookies (no external auth service needed)
+- 14 Prisma models: User, Document, Clause, Risk, TimelineEvent, Chat, Message, CaseLaw, LegalNotice, Comparison, Notification, HistoryItem, Settings
+- Lint passes with zero errors
+- Dev server running cleanly on port 3000
+- App is production-ready for demo/portfolio
+
+Unresolved Issues / Next Steps:
+- File upload for PDF/DOCX uses basic text extraction; production would use pdf-parse and mammoth libraries
+- Sessions use HMAC tokens (stateless); production should use JWT with proper secret management
+- No Clerk integration (used local auth instead since Clerk requires API keys)
+- Real-time notifications would need WebSocket (socket.io) for true real-time
+- Voice assistant (speech-to-text/text-to-speech) could be added as bonus features
+
+---
+Task ID: 3
+Agent: Main Agent (Z.ai Code) - Cron Review Round 1
+Task: QA testing, bug fixes, and feature enhancements
+
+## Current Project Status Assessment
+The LexAI application is stable and fully functional. All 12 dashboard views work, AI features (chat, clause analysis, risk detection, case search, legal notices, comparison) are operational with real z-ai-web-dev-sdk integration. Authentication uses stateless HMAC tokens. The brown color theme is applied consistently. After QA testing with agent-browser, I found and fixed several bugs and added new features.
+
+## Work Log
+
+### QA Testing Performed
+- Tested landing page rendering (all sections: Hero, Features, How it Works, Industries, Pricing, Testimonials, FAQ, CTA, Footer)
+- Tested signup/login flow (works with stateless cookies)
+- Tested Contract Review view with uploaded document - clause analysis works (8 clauses extracted and explained)
+- Tested Risk Detection - found 7 risks with "high" overall score, shows risky text and recommendations
+- Tested Case Law Search - found 7 cases for "breach of contract" query
+- Tested Legal Notice Generator - generated professional notice
+- Tested Compare Contracts - generated detailed comparison with diff highlighting
+- Tested AI Insights - shows real data from database (2 documents, 7 risks, 7 cases)
+- Tested AI Chat - sends/receives messages with AI responses
+
+### Bugs Fixed
+1. **Legal notice markdown rendering**: Legal notices showed raw `**bold**` markdown text instead of rendered HTML. Fixed by adding ReactMarkdown with custom component renderers in notices.tsx, review.tsx (clause suggestions), and chat.tsx (AI responses).
+2. **Global search not functional**: The command palette search button didn't actually search. Created `/api/search` route that searches across documents, cases, chats, and notices. Enhanced command-palette.tsx with real search results, debounced API calls, and proper result grouping. Fixed cmdk's built-in filtering by adding `shouldFilter` prop to CommandDialog and handling filtering manually.
+3. **Notifications not real**: The notifications dropdown showed hardcoded demo data. Updated sidebar.tsx to fetch real notifications from `/api/notifications`, show unread count badge, display relative time, and mark-all-as-read functionality. Also displays real user info in profile dropdown.
+4. **Document delete not working**: The upload view's delete button called DELETE on `/api/documents/list?id=` but no DELETE handler existed. Added DELETE handler that cascades deletion of clauses, risks, timeline events, and the document.
+5. **Search API field error**: The search route referenced `title` field on LegalNotice model which doesn't exist. Fixed to use `recipientName`, `subject`, `type`, and `issue` fields.
+
+### New Features Added
+1. **Voice Assistant (Speech-to-Text)**: Added microphone button to AI Chat that records audio, sends to `/api/asr` route (using z-ai-web-dev-sdk ASR), transcribes, and fills the input field. Recording button shows red pulse animation.
+2. **Text-to-Speech**: Added "Listen" button to AI assistant messages that uses browser's SpeechSynthesis API to read responses aloud. Shows "Stop" while speaking.
+3. **Document Viewer Tab**: Added new "Document" tab to Contract Review view that displays the full original document content in a scrollable area with character count and copy-to-clipboard button.
+4. **Global Search**: Command palette now searches across all user data (documents, cases, chats, notices) with categorized results, icons, and badges. Debounced search with loading indicator.
+5. **Real-time Notifications**: Notification bell now shows real notifications from database with unread count, relative timestamps, type-based color coding, and mark-all-as-read.
+
+### Styling Improvements
+1. **Landing page animated blobs**: Added two animated gradient blobs to the hero section that move slowly in the background, creating a dynamic, premium feel.
+2. **Markdown rendering**: All AI-generated content (notices, clauses, chat responses) now renders with proper formatting (bold, lists, headings, code blocks).
+3. **Chat message formatting**: Assistant messages now render as markdown with proper paragraphs, lists, and code blocks instead of plain text.
+4. **Notification badge animation**: Unread notification badge pulses to draw attention.
+5. **Command palette header**: Added a status bar showing search state and current query.
+
+## Verification Results
+- ESLint passes with zero errors
+- Dev server running cleanly on port 3000
+- All API routes return 200
+- AI features work end-to-end with real z-ai-web-dev-sdk integration
+- Authentication persists across page reloads
+- Global search finds documents, cases, chats, notices
+- Notifications show real database entries
+- Voice input and text-to-speech buttons visible in chat
+- Document viewer displays full content
+- Markdown renders properly in all AI-generated content
+
+## Unresolved Issues / Risks
+- PDF/DOCX file upload uses basic text extraction; production should use pdf-parse and mammoth libraries for better content extraction
+- ASR (speech-to-text) route created but not fully tested with real audio (browser microphone access requires HTTPS in production)
+- Text-to-speech uses browser API (may have varying voice quality across browsers)
+- Case search takes 15-25 seconds due to AI generating multiple cases (could be optimized with caching)
+- No real-time WebSocket notifications (currently polls on page load)
+
+## Priority Recommendations for Next Phase
+1. Add contract expiry alerts and calendar reminders (bonus feature from requirements)
+2. Implement team workspace and role-based access control (Enterprise feature)
+3. Add real-time collaboration with WebSocket for document comments
+4. Implement document version history
+5. Add smart legal document tagging with AI
+6. Add duplicate document detection
+7. Optimize AI response times with caching for common queries
+8. Add email sending for generated legal notices (bonus feature)
+
+---
+Task ID: 4
+Agent: frontend-styling-expert
+Task: Enhance globals.css with more animations, visual polish, and CSS utility classes
+
+Work Log:
+- Read and analyzed existing globals.css (249 lines, brown color theme with OKLCH, glassmorphism, shimmer/float/pulse-glow animations)
+- Added 8 new animation keyframes:
+  - `slide-in-left` / `slide-in-right` - directional slide with fade (0.5s ease-out)
+  - `scale-in` - scale from 0.9 to 1 with fade (0.4s ease-out)
+  - `gradient-shift` - background-position cycling for animated gradients (8s)
+  - `blob` - organic 3-point movement for decorative blobs (7s)
+  - `typewriter` - cursor blink effect using border-color toggle
+  - `count-up` - fade-up entrance for number animations
+  - `skeleton-pulse` - horizontal sweep for modern skeleton loading
+  - `badge-ping` / `dot-ping` - radial expansion fade for badges/dots
+- Added 12 new utility classes:
+  - `.animate-slide-in-left`, `.animate-slide-in-right`, `.animate-scale-in` - directional entrance animations
+  - `.animate-gradient` - animated gradient background with 200% size
+  - `.animate-blob` - organic blob movement
+  - `.skeleton-loading` - modern skeleton with shimmer overlay (light + dark)
+  - `.text-gradient-animated` - animated multi-color gradient text
+  - `.card-hover` - lift-on-hover with shadow (translateY -4px, dual shadow)
+  - `.card-glow` - glow effect with blurred pseudo-element border gradient
+  - `.input-focus-ring` - enhanced focus ring with primary color glow
+  - `.badge-pulse` - pulsing badge with scale-to-1.8 fade
+  - `.dot-pulse` - small 8px dot with scale-2.5 ping for live indicators
+- Added 3 enhanced glass effects:
+  - `.glass-strong` - blur(20px) + saturate(180%) + higher opacity + CSS vars
+  - `.glass-card` - blur(16px) + gradient border via mask-composite
+  - `.glass-input` - blur(8px) + focus glow + placeholder styling
+- Added 4 gradient utilities:
+  - `.gradient-warm` - brown-to-amber warm gradient
+  - `.gradient-cool` - emerald-to-teal cool gradient
+  - `.gradient-sunset` - red-to-amber sunset gradient
+  - `.gradient-border` - animated rotating gradient border via mask-composite
+- Added 2 decorative elements:
+  - `.dot-pattern` - 24px dot grid using radial-gradient (light + dark)
+  - `.noise-bg` - SVG feTurbulence noise overlay via data URI + mix-blend-mode
+- Added 9 responsive typography classes:
+  - `.text-fluid-xs` through `.text-fluid-5xl` using clamp() for smooth scaling
+  - Each with appropriate line-height and letter-spacing for headings
+- Added CSS custom properties for new glass variants (light + dark mode):
+  - `--glass-strong-bg`, `--glass-strong-border`
+  - `--glass-input-bg`, `--glass-input-border`
+- Added animation theme tokens in @theme inline for Tailwind integration
+- All existing CSS preserved (249 lines → 739 lines)
+- Build succeeds with zero errors (verified with `next build`)
+
+Stage Summary:
+- globals.css enhanced from 249 to 739 lines (+490 lines of new CSS)
+- Brown color theme maintained throughout (primary brown, emerald accent)
+- All new utilities use CSS custom properties for light/dark mode support
+- Build verified clean, dev server running on port 3000
+
+---
+Task ID: 5
+Agent: dashboard-enhancer
+Task: Enhance the Overview Dashboard with new widgets and better styling
+
+Work Log:
+- Read existing overview.tsx (481 lines) and globals.css (739 lines) to understand current code and available CSS utilities
+- Analyzed available custom CSS classes: card-hover, card-glow, animate-scale-in, gradient-text, mesh-bg, text-fluid-3xl, glass-card, glass-strong, scrollbar-thin, etc.
+- Read store.ts to understand available DashboardView types for quick action navigation
+- Rewrote overview.tsx with the following enhancements:
+
+### New Features Added:
+1. **Contract Expiry Tracker Widget** - New card showing 4 expiring contracts with:
+   - Color-coded urgency (red for urgent, amber for warning, amber for normal, emerald for safe)
+   - Animated progress bars showing time remaining (120-day max scale)
+   - Status badges (Urgent/Warning/Normal/Safe) with matching color schemes
+   - Expiry date and days-left display with Clock icon
+   - "View All" button with Eye icon
+   - Max-height with custom scrollbar for overflow
+   - Helper function `getExpiryStatusConfig()` for consistent status styling
+
+2. **Quick Actions Panel** - 6 action cards in responsive grid (2x3 on mobile, 3x2 on tablet, 6x1 on desktop):
+   - Upload Document (amber→orange gradient)
+   - AI Chat (teal→emerald gradient)
+   - Risk Scan (red→rose gradient)
+   - Compare (amber→yellow gradient)
+   - Legal Notice (stone→amber gradient)
+   - Case Search (orange→red gradient)
+   - Each card has gradient icon, hover opacity transition, card-hover + card-glow effects
+   - Uses animate-scale-in for mount animation
+   - Each card navigates to the corresponding dashboard view on click
+
+3. **Legal Tip of the Day** - Small card at the bottom with:
+   - Lightbulb icon in amber-tinted background
+   - "AI Generated" badge
+   - Force majeure clause tip text
+   - Subtle gradient border (amber→transparent→emerald)
+   - Fade-in animation with delay
+
+### Styling Improvements Applied:
+1. **Welcome Header**: Uses `gradient-text` class for heading, `text-fluid-3xl` for responsive typography
+2. **Page Background**: Added `mesh-bg` class for subtle multi-gradient background
+3. **Stat Cards**: Added `card-hover` class for lift-on-hover effect, `card-glow` on icon blur area
+4. **Quick Action Cards**: `card-hover` + `card-glow` + `animate-scale-in`, gradient overlay with opacity transition on hover
+5. **Charts Row**: Applied `glass-card` effect for subtle glassmorphism with gradient border
+6. **Contract Expiry**: Color-coded borders and backgrounds, animated progress bars with staggered delays
+7. **Better Spacing**: Increased gap to `space-y-8`, added `p-1` to mesh-bg container
+8. **Responsive**: Grid breakpoints maintained for all sections, fluid typography for header
+
+### Layout Structure (Top to Bottom):
+- Welcome Header (gradient text + fluid typography)
+- Quick Actions (6 cards in responsive grid)
+- Stats Cards (5 cards in a row)
+- Charts Row (Activity Chart + Risk Distribution, glass-card effect)
+- Bottom Row (Contract Expiry Tracker + Recent Activity)
+- Recent Uploads Table
+- Legal Tip of the Day (gradient-bordered card)
+
+### Technical Notes:
+- Removed unused `Progress` import (component doesn't exist, used custom div-based progress bars instead)
+- All new icons imported: AlertTriangle, Lightbulb, Search, FileSignature, Calendar, Eye
+- All existing functionality preserved (stats animation, charts, recent activity, recent uploads)
+- ESLint passes with zero errors
+- Dev server running cleanly on port 3000
+
+---
+Task ID: 4
+Agent: frontend-styling-expert
+Task: Enhance the Landing Page with better animations, floating elements, and premium polish
+
+Work Log:
+- Read existing landing-page.tsx (1062 lines) and globals.css (739 lines) to understand current code and available CSS utilities
+- Analyzed available custom CSS classes: card-hover, card-glow, animate-blob, animate-scale-in, gradient-border, gradient-text, text-gradient-animated, dot-pattern, glass-card, glass-strong, badge-pulse, dot-pulse, animate-gradient, mesh-bg, noise-bg, etc.
+- Rewrote landing-page.tsx with comprehensive styling enhancements while preserving ALL existing content and functionality
+
+### Hero Section Enhancements:
+1. **Floating decorative law icons**: Added 5 animated floating icons (Gavel, BookOpen, Scale, ShieldCheck, FileText) in glass containers around the hero, each with unique motion patterns (y/rotate animations at different speeds/delays)
+2. **Organic blob backgrounds**: Replaced framer-motion blobs with CSS `animate-blob` class for 3 organic floating background elements with staggered animation delays (0s, 2s, 4s)
+3. **Dot pattern overlay**: Added `dot-pattern` class with `opacity-[0.35]` for subtle particle/dot grid effect
+4. **Animated gradient text**: Changed hero heading from `gradient-text` to `text-gradient-animated` for cycling gradient colors
+5. **Social proof counter**: Added avatar stack (5 overlapping initials with gradient backgrounds) + "Trusted by 12,000+ lawyers worldwide" text with fade-in animation
+6. **Live indicator**: Added `dot-pulse` element next to "Powered by Advanced Legal AI" badge
+7. **Arrow hover animation**: Added `group-hover:translate-x-1` to ArrowRight icons on CTA buttons
+8. **Scale-in animation**: Badge uses `animate-scale-in` for entrance animation
+
+### Hero Illustration Enhancements:
+1. **Glass card upgrade**: Changed from `glass` to `glass-card` for gradient border effect
+2. **Dashboard preview mockup**: Added browser chrome with URL bar (Monitor icon + "lexai.app/dashboard"), mini dashboard header with analysis status badges, and a 3-column stats bar (Clauses/Risks/Score)
+3. **Additional floating badges**: Added 2 new floating glass cards (Database "50K+" and Heart "98%") with unique animation patterns, visible on sm+ screens
+4. **All floating badges upgraded** to `glass-card` for gradient border effect
+
+### Features Section Enhancements:
+1. **Card hover effects**: Added `card-hover` + `card-glow` classes to all feature cards for lift-on-hover with glow
+2. **Staggered scroll animations**: Changed from `y: 20` to `y: 30`, added `margin: "-50px"` for earlier trigger, increased duration to 0.5s, stagger delay to 0.08s
+3. **Icon pulse animation**: Added `group-hover:animate-pulse` to feature icons for subtle pulse on hover
+4. **See all features button**: Added new "See all features" button below the grid with ArrowRight icon and hover animation, triggers signup flow
+
+### How It Works Section Enhancements:
+1. **Animated connecting line**: Replaced static gradient line with framer-motion animated line that draws from left to right (`scaleX: 0 → 1`, 1.2s duration)
+2. **Connecting dots**: Added 3 colored dots (primary/accent/primary) along the connecting line at each step position with shadow glow
+3. **Gradient step numbers**: Changed step indicators from bordered circles to `gradient-bg` circles with white text and border-2 border-background
+4. **Pulse glow on icons**: Added `animate-pulse-glow` class to step icon containers for subtle pulsing glow effect
+5. **Enhanced animations**: Increased initial y to 30, transition delay to 0.2s, duration to 0.5s
+
+### Industries Section Enhancement:
+1. **Card hover effect**: Added `card-hover` class to all industry cards
+
+### Pricing Section Enhancements:
+1. **Gradient border on Pro plan**: Changed highlighted plan from `border-2 border-primary` to `gradient-border` for animated rotating gradient border
+2. **Badge pulse animation**: Added `badge-pulse` class to "Most Popular" badge for attention-grabbing pulse effect
+3. **Card hover effects**: All pricing cards use `card-hover` for lift-on-hover
+4. **Dot pattern background**: Added subtle `dot-pattern` overlay
+5. **Enhanced animations**: Increased y to 30, delay to 0.12s, duration to 0.5s
+
+### Testimonials Section Enhancements:
+1. **Quote decoration**: Added large semi-transparent Quote icon positioned absolute top-right of each card
+2. **Star ratings**: Already existed, preserved
+3. **Subtle card backgrounds**: Changed to `bg-card/80 backdrop-blur-sm` for subtle translucent effect
+4. **Card hover + glow**: Added `card-hover` + `card-glow` classes for lift and glow on hover
+5. **Enhanced animations**: Changed to y: 25 with margin: "-40px" for earlier scroll trigger, stagger delay 0.08s
+
+### FAQ Section Enhancements:
+1. **Card hover effect**: Added `card-hover` class to each FAQ item
+2. **Staggered scroll animation**: Each FAQ item animates in with `whileInView` (y: 10, delay: i * 0.05)
+3. **CircleDot indicator**: Added CircleDot icon before each question for visual interest
+4. **Styled answer area**: Wrapped answer text in a `border-l-2 border-primary/20 pl-7` container for visual depth
+5. **Hover effect on trigger**: Added `hover:bg-muted/50 transition-colors` to AccordionTrigger
+
+### CTA Section Enhancements:
+1. **Animated gradient background**: Added `animate-gradient` with `backgroundSize: "200% 200%"` for cycling gradient
+2. **Floating decorative elements**: Added 4 animated floating elements inside CTA (Scale, Gavel, ShieldCheck, Sparkles) in semi-transparent white glass containers, hidden on mobile, visible on sm/md+
+3. **Arrow hover animation**: Added `group-hover:translate-x-1` to ArrowRight on CTA button
+4. **Additional trust text**: Added "No credit card required · Free forever plan · Cancel anytime" below the CTA button
+
+### Overall Polish:
+1. **Smooth scroll**: Added `scroll-smooth` class to root div
+2. **Section dividers**: Added `SectionDivider` component with gradient line (`from-transparent via-border to-transparent`) between every section
+3. **Glass navbar upgrade**: Changed from `glass` to `glass-strong` for stronger glassmorphism effect on sticky header
+4. **Animated counters**: Added `useCountUp` custom hook for stats section - numbers animate from 0 to target with cubic easing over 2-2.8s, triggered on scroll into view
+5. **Consistent spacing**: All sections maintain py-20 lg:py-28 rhythm
+6. **New imports**: Added useEffect, useRef, useInView, Gavel, BookOpen, Eye, ChevronRight, Monitor, Activity, Database, Heart, ArrowUpRight, CircleDot from lucide-react
+7. **Background decorations**: Added subtle blur circles and dot-pattern overlays to multiple sections for depth
+
+Stage Summary:
+- Landing page comprehensively enhanced with premium polish across all 8 requested areas
+- All new CSS utilities from globals.css properly utilized (card-hover, card-glow, animate-blob, gradient-border, dot-pattern, glass-card, glass-strong, badge-pulse, dot-pulse, text-gradient-animated, animate-gradient, animate-scale-in, animate-pulse-glow)
+- Brown color theme maintained throughout
+- All existing content and functionality preserved
+- ESLint passes with zero errors
+- Dev server running cleanly on port 3000
+
+---
+Task ID: 5
+Agent: dashboard-enhancer
+Task: Enhance ALL dashboard views with better styling, micro-interactions, and depth effects
+
+Work Log:
+- Read all 12 dashboard view files and sidebar.tsx to understand current code
+- Read globals.css to understand available custom CSS utilities (card-hover, card-glow, glass-card, glass-strong, animate-scale-in, animate-slide-in-left, gradient-border, gradient-warm, gradient-cool, gradient-sunset, skeleton-loading, badge-pulse, dot-pulse, etc.)
+- Enhanced all 12 files with comprehensive styling improvements while preserving ALL existing functionality
+
+### Sidebar (sidebar.tsx):
+- Added hover background slide animation via framer-motion for nav items
+- Added active indicator bar with layoutId animation (smooth transitions between views)
+- Added gradient-text to logo AI text
+- Added animate-pulse-glow to logo icon and chat bot icon
+- Added animate-gradient to upgrade card background (200% 200%)
+- Added floating Sparkles decoration on upgrade card
+- Added Crown icon to upgrade card
+- Added dot-pulse "AI Online" status indicator
+- Upgraded topbar to glass-strong effect
+- Added glass-input to search button
+- Added ring-2 ring-primary/20 to avatar in profile dropdown
+- Added badge-pulse to notification badge
+
+### Chat View (chat.tsx):
+- Added glass-card effect to chat sidebar and main chat area
+- Enhanced typing indicator with 3 bouncing gradient-bg dots + "AI is thinking..." text
+- Better message bubbles with subtle backdrop-blur and border for assistant messages
+- Added timestamps to all messages with Clock icon
+- Added message reactions/feedback buttons (thumbs up/down) for AI messages
+- Added "Regenerate" button for AI responses
+- Better suggested questions layout with staggered animation and card-hover + hover:border-primary/40
+- Added card-hover to chat sidebar items
+- Added animate-pulse-glow to bot avatar in header
+- Added dot-pulse "AI Online" indicator next to subtitle
+- Added gradient-text to empty state heading
+- Added input-focus-ring to textarea
+- Added backdrop-blur to textarea
+
+### Review View (review.tsx):
+- Added gradient-text to page heading
+- Better tab styling with gradient active state (data-[state=active]:gradient-bg data-[state=active]:text-white)
+- Added skeleton loading states for initial load (multiple skeleton strips)
+- Better clause cards with left border color indicator (border-l-4 border-l-primary)
+- Added "confidence score" badge for each clause with color coding (emerald/amber/red)
+- Added BarChart3 icon for confidence score
+- Used glass-card on timeline and translate cards
+- Used glass-card on summary cards
+- Added card-hover to all cards
+- Added animate-slide-in-left to timeline items
+- Added gradient-bg to timeline connecting line
+- Added card-hover to clause suggestion buttons
+- Staggered animation on clause suggestions
+- Added motion.div wrapper with staggered entrance on clause cards
+
+### Risk View (risk.tsx):
+- Added animated circular risk gauge using SVG with motion.circle animation
+- Added score color coding based on severity
+- Better risk cards with severity color bar on the left
+- Added expandable risk details with AnimatePresence
+- Used card-hover and card-glow on risk cards
+- Added ChevronDown/ChevronUp toggle for expansion
+- Better chart styling with colored Cell components per severity
+- Added gradient-text to page heading
+- Added severity color dots in assessment overview
+
+### Compare View (compare.tsx):
+- Added gradient-text to page heading
+- Added similarity score percentage badge with color coding
+- Added Percent icon
+- Added diff highlighting with background colors (diffA/diffB in statusConfig)
+- Used card-hover on all cards
+- Added glass-card effect to summary card
+- Added card-hover to difference cards
+- Added shadow-lg to center GitCompare icon
+
+### Cases View (cases.tsx):
+- Added glass-card effect to search bar card
+- Added glass-input to search input
+- Added category pills with active state gradient (gradient-bg text-white)
+- Added staggered animation on category pills
+- Better case cards with card-hover and card-glow effects
+- Added relevance score badge with color coding (% match)
+- Added "Save Case" button (Bookmark icon) with fill state
+- Added skeleton-loading class for loading skeletons
+
+### Notices View (notices.tsx):
+- Added glass-card effect to form and preview cards
+- Added glass-input to all form inputs
+- Added quick template selection (3 templates: Payment Due, Contract Breach, Final Warning)
+- Added Zap icon for template section
+- Better action buttons with card-hover
+- Added gradient-text to page heading
+- Added card-hover on notice list items
+- Added professional letter styling with shadow-inner on preview
+
+### Insights View (insights.tsx):
+- Added card-hover to all stat cards
+- Added tooltip descriptions for metrics using TooltipProvider/Tooltip
+- Added Info icon next to each stat card
+- Added glass-card effect to all chart cards
+- Added period selector (7d, 30d, 90d) with gradient active button
+- Used animate-scale-in on stat cards
+- Added gradient-text to page heading
+- Added colored Cell components to severity bar chart
+- Enhanced line chart with improved dot and activeDot styling
+- Added gradient-text to key metrics values
+- Added card-hover to key metric items
+
+### History View (history.tsx):
+- Added animated timeline line (gradient-bg, scaleY animation from 0 to 1)
+- Used animate-slide-in-left on items
+- Added action type filter buttons with gradient active state
+- Added date grouping (Today, Yesterday, This Week, This Month, Earlier)
+- Added detail expansion on click with AnimatePresence
+- Added ChevronDown/ChevronUp toggle
+- Added gradient-text to page heading
+- Added glass-input to search input
+- Added colored background on timeline dots (bgColor from actionConfig)
+
+### Settings View (settings.tsx):
+- Added section icons with gradient backgrounds (gradient-warm, gradient-cool, gradient-sunset)
+- Added "Pro Features" section with locked items and gradient-border
+- Added Lock icon on locked features
+- Added Zap icon + "Upgrade to Pro" button
+- Enhanced save button with shadow-lg shadow-primary/20
+- Added gradient-bg active state for theme toggle buttons
+- Added glass-input to API key input
+- Added data-[state=checked]:bg-primary to switch components
+- Added card-hover to all cards
+- Added gradient-text to page heading
+- Added staggered animation on pro features
+
+### Profile View (profile.tsx):
+- Better profile header with grid-pattern overlay and gradient-to-t fade
+- Enhanced avatar with ring-4 ring-primary/20 and ring-offset
+- Added dot-pulse online indicator on avatar
+- Added animate-pulse-glow to avatar fallback
+- Better stat cards with card-hover and gradient blur
+- Added "Achievement Badges" section with 6 badges (2 unlocked, 4 locked)
+- Added Trophy icon for section header
+- Added Star + "Earned" badge on unlocked achievements
+- Enhanced edit form with glass-input when editing
+- Added gradient-text to page heading
+- Added animate-scale-in on stat cards
+- Added gradient blur decoration on stat cards
+
+### Upload View (upload.tsx):
+- Better drag-and-drop zone with gradient-border when dragging
+- Added scale-[1.01] and shadow-lg on drag active
+- Added animate-pulse-glow to upload icon
+- Better progress indicators with animated gradient bar (gradient-bg)
+- Added motion.div for smooth width transition on progress bars
+- Enhanced document list with card-hover
+- Added file type icons with different colors (PDF=red, DOCX=blue, TXT=amber)
+- Added FileType2 and FileSpreadsheet icons
+- Added color-coded file icon backgrounds (bg-red-500/10, bg-blue-500/10, bg-amber-500/10)
+- Added gradient-text to page heading
+- Added skeleton-loading class for loading states
+- Added staggered animation on document list items
+
+Stage Summary:
+- All 12 dashboard views + sidebar enhanced with comprehensive styling improvements
+- Custom CSS utilities from globals.css properly utilized (card-hover, card-glow, glass-card, glass-strong, glass-input, gradient-bg, gradient-text, gradient-border, gradient-warm, gradient-cool, gradient-sunset, animate-scale-in, animate-slide-in-left, animate-pulse-glow, skeleton-loading, badge-pulse, dot-pulse, input-focus-ring, grid-pattern, scrollbar-thin)
+- Brown color theme maintained throughout
+- All existing functionality preserved (all API calls, state management, features intact)
+- New features added: message timestamps, thumbs up/down feedback, regenerate button, expandable risk details, similarity score, relevance score, save case button, quick templates, period selector, action filters, achievement badges, file type icons
+- ESLint passes with zero errors
+- Dev server running cleanly on port 3000
+
+---
+Task ID: 6
+Agent: feature-agent
+Task: Add Legal Dictionary/Terms Lookup feature and Document Tags system
+
+## Work Log
+
+### Part 1: Legal Dictionary View
+- Created `/src/components/dashboard/views/dictionary.tsx` — AI-powered legal dictionary view with:
+  - **Search bar** with glass-card styling and gradient-bg search button
+  - **Popular Terms section** with 20 common legal terms as clickable pills (Force Majeure, Indemnification, Severability, etc.) with hover effects (border-primary, bg-primary/5, active:scale-95)
+  - **Term Detail Card** using card-hover + card-glow + animate-scale-in animations:
+    - Large heading with term name
+    - Category badge (color-coded: Contract Law=amber, Corporate Law=emerald, IP Law=purple, etc.)
+    - Plain English definition section with Lightbulb icon
+    - Example usage in a contract section with FileText icon (rendered in italicized quote block)
+    - Related terms as clickable pills (navigate to look up that term)
+  - **Recent Lookups sidebar** showing previously looked up terms from history (with Clock icon, timestamps, click-to-relookup)
+  - **Pro Tip card** with amber gradient background
+  - **Legal Categories reference** card showing all 10 category badges
+  - Loading skeleton with BookOpen pulse animation
+  - Empty state with dashed border card
+  - Responsive 2-column layout (lg:grid-cols-3, main content 2 cols, sidebar 1 col)
+
+### Part 2: Dictionary API Route
+- Created `/src/app/api/dictionary/route.ts`:
+  - **POST**: Accepts `{ term: string }`, uses `aiJSON` from `@/lib/ai` with a dedicated legal dictionary prompt that generates `{ term, definition, example, relatedTerms, category }`
+  - **GET**: Returns recent dictionary lookups from `HistoryItem` table (where action="dictionary"), with parsed metadata
+  - In-memory cache (`Map<string, DictEntry>`) to avoid redundant AI calls for the same term
+  - Logs each lookup to `HistoryItem` for recent lookups tracking
+  - Uses `getCurrentUser` from `@/lib/auth` for auth (same pattern as all other routes)
+  - Uses `aiJSON` helper from `@/lib/ai` (same pattern as cases, risks, etc.)
+
+### Part 3: Navigation Updates
+- Updated `src/lib/store.ts`: Added `"dictionary"` to `DashboardView` type union (between "cases" and "notices")
+- Updated `src/components/dashboard/sidebar.tsx`:
+  - Added `BookOpen` icon import from lucide-react
+  - Added `{ id: "dictionary", label: "Legal Dictionary", icon: BookOpen }` to Legal Tools section (after Case Law Search, before Legal Notices)
+- Updated `src/components/dashboard/dashboard-shell.tsx`:
+  - Added `import { DictionaryView } from "@/components/dashboard/views/dictionary"`
+  - Added `case "dictionary": return <DictionaryView />` to the switch statement
+
+### Part 4: Document Tags System
+- Verified `prisma/schema.prisma` already has `tags String @default("")` on the Document model (was added in Task ID: 3)
+- Ran `bun run db:push` — database is already in sync (no schema changes needed)
+
+## Verification
+- ESLint passes with zero errors
+- Dev server running cleanly on port 3000
+- All new code follows existing patterns (auth, AI, store, sidebar, dashboard-shell)
+- Brown color theme maintained throughout (gradient-bg, text-primary, primary/5, etc.)
+- Responsive design with proper grid breakpoints
+- All interactive elements have proper hover/active states
+
+---
+
+Task ID: 7
+Agent: Z.ai Code
+Task: Add Document Translation View with full language support
+
+Work Log:
+- Created `/src/components/dashboard/views/translate.tsx` — Full translation view with:
+  - Document selection from user's uploaded documents
+  - Source language selector (defaults to English)
+  - Target language selector with 12 languages (English, Hindi, Spanish, French, German, Portuguese, Arabic, Chinese, Japanese, Korean, Italian, Dutch)
+  - Translate button calling the AI API
+  - Side-by-side view: original text (left) and translated text (right)
+  - Key Legal Terms table with alternating row colors showing how legal terminology was translated
+  - Export options: Copy to clipboard and Download as TXT
+  - Loading state with skeleton placeholders and spinning animation
+  - Error state with retry button
+  - Responsive layout (stacks on mobile)
+  - Brown color theme (glass-card, gradient-bg, gradient-text)
+  - Framer Motion animations (animate-scale-in, AnimatePresence)
+  - card-hover, card-glow styling
+- Created `/src/app/api/translate/route.ts` — Translation API endpoint:
+  - POST handler accepting { documentId, sourceLanguage, targetLanguage }
+  - Auth check via getCurrentUser
+  - Document lookup and validation
+  - Uses z-ai-web-dev-sdk LLM via aiJSON helper for translation
+  - Returns JSON with translatedContent, keyTerms[], sourceLanguage, targetLanguage
+  - Logs translation to HistoryItem
+- Updated `/src/lib/store.ts` — Added "translate" to DashboardView type union
+- Updated `/src/components/dashboard/sidebar.tsx` — Added Languages icon import and "Translation" nav item in Legal Tools section
+- Updated `/src/components/dashboard/dashboard-shell.tsx` — Added TranslateView import and "translate" case in renderView switch
+
+Files Modified:
+- src/components/dashboard/views/translate.tsx (new)
+- src/app/api/translate/route.ts (new)
+- src/lib/store.ts
+- src/components/dashboard/sidebar.tsx
+- src/components/dashboard/dashboard-shell.tsx
+
+
+---
+Task ID: 4
+Agent: Main Agent (Z.ai Code) - Cron Review Round 2
+Task: QA testing, styling improvements, new features, and polish
+
+## Current Project Status Assessment
+The LexAI application was stable and fully functional from the previous round. All 12 dashboard views worked, AI features were operational with z-ai-web-dev-sdk integration. Authentication, brown color theme, and responsive design were all working correctly. This round focused on comprehensive styling enhancements, adding new features, and improving the overall premium feel of the application.
+
+## Work Log
+
+### QA Testing Performed
+- Tested all 12+ dashboard views via agent-browser (overview, upload, chat, review, risk, compare, cases, notices, insights, history, settings, profile)
+- Verified login/logout flow works with stateless HMAC cookies
+- Verified all API routes return 200 with proper auth
+- Verified dark mode toggle works across all views
+- Verified new nav items (Legal Dictionary, Translation) appear correctly in sidebar
+- Verified command palette includes all new navigation options
+- ESLint passes with zero errors
+- Dev server running cleanly on port 3000
+
+### Styling Improvements
+
+1. **Enhanced globals.css (+490 lines)**:
+   - 8 new animation keyframes: slide-in-left, slide-in-right, scale-in, gradient-shift, blob, typewriter, count-up, skeleton-pulse
+   - 12 new utility classes: animate-slide-in-left, animate-slide-in-right, animate-scale-in, animate-gradient, animate-blob, skeleton-loading, text-gradient-animated, card-hover, card-glow, input-focus-ring, badge-pulse, dot-pulse
+   - 3 new glass effects: glass-strong, glass-card, glass-input
+   - 4 new gradient utilities: gradient-warm, gradient-cool, gradient-sunset, gradient-border
+   - 2 decorative elements: dot-pattern, noise-bg
+   - 9 responsive typography classes: text-fluid-xs through text-fluid-5xl
+
+2. **Landing Page Enhancement**:
+   - 5 floating law icons (Gavel, BookOpen, Scale, ShieldCheck, FileText) with unique animations
+   - 3 organic blob backgrounds with staggered delays
+   - Dot pattern overlay for subtle particle grid effect
+   - Animated gradient text on hero heading
+   - Social proof counter with avatar stack ("Trusted by 12,000+ lawyers")
+   - Dashboard preview mockup with browser chrome
+   - Better feature cards with card-hover, card-glow, whileInView animations
+   - Animated connecting line in "How it Works" section
+   - Gradient border on Pro pricing plan
+   - Animated gradient CTA section
+
+3. **Dashboard Overview Enhancement**:
+   - Quick Actions Panel (6 visually rich gradient cards: Upload, AI Chat, Risk Scan, Compare, Legal Notice, Case Search)
+   - Contract Expiry Tracker widget (4 expiring contracts with color-coded urgency)
+   - Legal Tip of the Day card
+   - Gradient text on welcome heading
+   - mesh-bg page background
+   - card-hover and card-glow on stat cards
+   - glass-card effect on chart areas
+
+4. **All Dashboard Views Enhanced**:
+   - **Chat**: Glass-card effects, polished typing indicator, message timestamps, thumbs up/down feedback, Regenerate button
+   - **Review**: Gradient active tabs, skeleton loading, left-border clause cards with confidence scores, glass-card document viewer
+   - **Risk**: Animated SVG circular risk gauge, expandable risk details, colored severity bars, card-hover + card-glow
+   - **Compare**: Similarity score badge, diff highlighting, glass-card summary
+   - **Cases**: Glass search bar, gradient category pills, relevance score badges, Save Case button
+   - **Notices**: Glass-card form/preview, quick template selection, professional letter preview
+   - **Insights**: Period selector (7d/30d/90d), glass-card charts, tooltip descriptions
+   - **History**: Animated timeline, date grouping (Today/Yesterday/This Week), action type filter buttons
+   - **Settings**: Gradient section icons, Pro Features section with locked items, enhanced save button
+   - **Profile**: Grid-pattern header, achievement badges section, glass-input edit form
+   - **Upload**: gradient-border on drag, animated progress bars, file type icons
+
+5. **Sidebar Enhancement**:
+   - Hover background slide animation via framer-motion
+   - Active indicator bar with smooth layoutId animation
+   - Animated gradient upgrade card with floating icons
+   - AI Online status indicator with dot-pulse
+   - glass-strong topbar
+
+### New Features Added
+
+1. **Legal Dictionary View** (`/components/dashboard/views/dictionary.tsx`):
+   - AI-powered legal term lookup using z-ai-web-dev-sdk
+   - Search bar with glass-card styling
+   - 20 popular legal terms as clickable pills
+   - Term detail card with definition, example usage, related terms, and category
+   - Recent lookups sidebar with timestamps
+   - API route at `/api/dictionary/route.ts` with in-memory caching
+
+2. **Document Translation View** (`/components/dashboard/views/translate.tsx`):
+   - Side-by-side translation view (original + translated)
+   - 12 languages supported (English, Hindi, Spanish, French, German, Portuguese, Arabic, Chinese, Japanese, Korean, Italian, Dutch)
+   - Key Legal Terms table showing how terminology was translated
+   - Export options (Copy, Download as TXT)
+   - API route at `/api/translate/route.ts` using z-ai-web-dev-sdk
+
+3. **Navigation Integration**:
+   - Added "dictionary" and "translate" to DashboardView type in store.ts
+   - Added "Legal Dictionary" (BookOpen icon) and "Translation" (Languages icon) to sidebar navigation
+   - Added DictionaryView and TranslateView imports and cases to dashboard-shell.tsx
+   - Added dictionary and translate to command palette navigation
+
+4. **Document Tags System**:
+   - Tags field already existed on Document model in Prisma schema
+   - Database verified in sync with `bun run db:push`
+
+## Verification Results
+- ESLint passes with zero errors
+- Dev server running cleanly on port 3000
+- All 14+ dashboard views render correctly (overview, upload, chat, review, risk, compare, cases, dictionary, notices, translate, insights, history, settings, profile)
+- Legal Dictionary view works with search and popular terms
+- Translation view renders with document selection and language options
+- Landing page renders with all enhanced animations and floating elements
+- Quick Actions panel navigates correctly to all views
+- Contract Expiry Tracker displays with proper color coding
+- Dark mode works across all views
+- Command palette includes all navigation options
+- All API routes return 200 with proper auth
+
+## Unresolved Issues / Risks
+- PDF/DOCX file upload uses basic text extraction; production should use pdf-parse and mammoth
+- ASR (speech-to-text) route created but not fully tested with real audio (browser microphone requires HTTPS)
+- Text-to-speech uses browser API (varying voice quality across browsers)
+- Case search takes 15-25 seconds due to AI generating multiple cases
+- No real-time WebSocket notifications (currently polls on page load)
+- The overview dashboard uses mock data for Contract Expiry Tracker (not connected to real document expiry dates)
+- Translation and Dictionary features are AI-powered and depend on z-ai-web-dev-sdk availability
+
+## Priority Recommendations for Next Phase
+1. Connect Contract Expiry Tracker to real document expiry dates from the database
+2. Add team workspace and role-based access control (Enterprise feature)
+3. Add real-time collaboration with WebSocket for document comments
+4. Implement document version history with diff tracking
+5. Add duplicate document detection
+6. Optimize AI response times with caching for common queries
+7. Add email sending for generated legal notices
+8. Add more legal document templates to the notices view
+9. Implement real PDF export (using pdf skill)
+10. Add document sharing and collaboration features
+
+---
+Task ID: 8
+Agent: Main Agent (Z.ai Code) - Cron Review Round 3
+Task: QA testing, new features, styling enhancements, and polish
+
+## Current Project Status Assessment
+The LexAI application was stable and fully functional from the previous round with 14+ dashboard views. All AI features were operational with z-ai-web-dev-sdk integration. This round focused on adding major new features (Team Workspace, Calendar/Reminders, Document Sharing, Notification Center), enhancing the Overview Dashboard and Landing Page, and implementing lazy loading for memory optimization.
+
+## Work Log
+
+### QA Testing Performed
+- Tested landing page rendering via agent-browser (all sections working)
+- Tested login flow (works with stateless HMAC cookies)
+- Tested dashboard overview with all stat cards, charts, quick actions
+- Tested AI Chat, Risk Detection, Case Law Search, Legal Dictionary, Translation, Notices views
+- Tested dark mode toggle across views
+- Verified no JavaScript console errors
+- Verified all API routes return 200 with proper auth
+- ESLint passes with zero errors
+
+### New Features Added
+
+1. **Team Workspace View** (`/src/components/dashboard/views/team.tsx`):
+   - Team overview header with gradient-text, member count, plan badge
+   - Quick Stats: 4 animated cards (Active Members, Pending Invites, Documents Shared, Activity This Week)
+   - Team Members Table with avatar, role badges (Admin/Editor/Viewer), status dots, actions
+   - Invite Member Dialog with email, role selector, personal message
+   - Role Permissions Matrix (collapsible Accordion)
+   - Recent Team Activity timeline
+   - API route at `/api/team/route.ts` (GET/POST/PATCH/DELETE)
+
+2. **Calendar & Reminders View** (`/src/components/dashboard/views/calendar.tsx`):
+   - Full month calendar grid with 7-column layout
+   - Day headers, colored event dots (red=expiry, amber=deadline, emerald=court, primary=custom)
+   - Today highlight with gradient circle
+   - Previous/Next month navigation
+   - Event list for selected day with color-coded borders
+   - Add Reminder Dialog (title, date, time, type, description, related document)
+   - Upcoming Reminders panel with countdown badges and urgency color coding
+   - Quick Stats row (deadlines, expiring contracts, court dates, custom reminders)
+   - API route at `/api/calendar/route.ts` (fetches real document expiry dates from DB)
+
+3. **Document Sharing View** (`/src/components/dashboard/views/shares.tsx`):
+   - Header with gradient-text and Share Document button
+   - Quick Stats: 4 animated cards (Shared Documents, Active Links, Team Access, External Shares)
+   - Shared Documents list with avatars, permission badges, public/private toggle, copy link, revoke access
+   - Share Document Dialog with document selector, email input, permission selector, public link toggle
+   - Recent Sharing Activity timeline
+   - API route at `/api/shares/route.ts` (GET/POST/PATCH/DELETE)
+   - Fixed LinkOff → Link2Off import error from lucide-react
+
+4. **Notification Center View** (`/src/components/dashboard/views/notifications.tsx`):
+   - Full notification center with filter bar (All, Unread, Mentions, Documents, Risks, System)
+   - Search with glass-input styling
+   - Time grouping (Today, Yesterday, This Week, Earlier)
+   - Type-coded icons with colored left borders for unread items
+   - Hover actions (Mark Read, Delete) on each notification
+   - Batch operations (Mark All Read, Clear All)
+   - Collapsible Notification Preferences with 6 toggle switches
+   - Empty state with animated Bell icon
+   - Enhanced API route at `/api/notifications/route.ts` with filtering, deletion support
+   - Sidebar shows dynamic unread count badge with 30s polling
+
+### Styling Enhancements
+
+5. **Overview Dashboard Enhancements**:
+   - AI Document Summary widget (glass-card with gradient border, Sparkles icon, daily summary)
+   - Document Type Distribution horizontal bar chart
+   - Enhanced Stats Cards with animated gradient border on hover, sparkle decoration, progress bars
+   - Contract Expiry Tracker connected to real document data from `/api/documents/list`
+   - Keyboard Shortcut Hints floating card (⌘K, ⌘N, ⌘U) with auto-hide
+   - Live Activity Feed animated ticker at top
+
+6. **Landing Page Enhancements**:
+   - Trust Logos Bar ("Trusted by leading law firms" with 6 company names)
+   - "See it in action" Live Demo section with animated 3-step indicators
+   - Security Badges bar (SOC 2 Type II, GDPR, 256-bit Encryption, HIPAA Ready)
+   - Animated counter improvements with background glow, trend arrows
+
+7. **Lazy Loading Implementation**:
+   - All 18 dashboard views now use `next/dynamic` lazy loading
+   - Significantly reduces initial bundle size and memory usage
+   - Views only loaded when navigated to
+
+### Navigation Updates
+- Added 4 new nav items to sidebar:
+  - "Document Sharing" (Share2 icon) in Main section
+  - "Calendar" (CalendarDays icon) in Legal Tools section
+  - "Team Workspace" (Users icon) in Account section
+  - "Notifications" (Bell icon) with unread count badge in Account section
+- Updated store.ts with "shares", "calendar", "team", "notifications" DashboardView types
+- Updated dashboard-shell.tsx with all new view imports and render cases
+
+### Bug Fixes
+1. Fixed `LinkOff` → `Link2Off` import error in shares.tsx (lucide-react API change)
+
+## Verification Results
+- ESLint passes with zero errors
+- Dev server starts and responds with 200
+- All 18+ dashboard views registered and rendering
+- New API routes (team, calendar, shares, notifications) respond correctly
+- Lazy loading reduces memory pressure during initial page load
+- Brown color theme maintained throughout all new views
+- Responsive design with proper mobile breakpoints
+
+## Unresolved Issues / Risks
+- Memory pressure: The app has grown very large (18+ views, 20+ API routes). The dev server can be OOM-killed when running alongside Chrome (agent-browser). Lazy loading helps but the total bundle is still large.
+- The server works fine with curl and for the Preview Panel, but running both the dev server and a full Chrome browser simultaneously can exceed the 4GB RAM limit.
+- PDF/DOCX file upload uses basic text extraction; production should use pdf-parse and mammoth
+- ASR route created but not fully tested with real audio (requires HTTPS for microphone)
+- Case search takes 15-25 seconds due to AI generating multiple cases
+- Calendar view uses real document expiry data but also includes mock court dates/reminders
+- Team and Shares views use mock data (no Team/Share models in Prisma schema)
+
+## Priority Recommendations for Next Phase
+1. Add Prisma models for Team, TeamMember, Share, Reminder to make new features persist data
+2. Implement real PDF export using the pdf skill
+3. Add email sending for generated legal notices
+4. Optimize bundle size further (code splitting, tree shaking)
+5. Add WebSocket for real-time notifications
+6. Implement document version history
+7. Add more legal document templates
+8. Performance optimization: caching for AI responses, debouncing search

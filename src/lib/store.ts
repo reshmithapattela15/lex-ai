@@ -17,12 +17,15 @@ export type DashboardView =
   | "dictionary"
   | "notices"
   | "translate"
+  | "templates"
   | "calendar"
   | "history"
+  | "bookmarks"
   | "insights"
   | "notifications"
   | "team"
   | "settings"
+  | "billing"
   | "profile";
 
 interface AppState {

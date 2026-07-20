@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence, useInView } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "next-themes";
 import { useMounted } from "@/hooks/use-mounted";
 import {
@@ -311,23 +311,53 @@ const securityBadges = [
 function useCountUp(target: number, duration = 2000, startOnView = true) {
   const [count, setCount] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true });
   const started = useRef(false);
 
   useEffect(() => {
-    if (!startOnView || !inView) return;
-    if (started.current) return;
-    started.current = true;
-    const startTime = performance.now();
-    const step = (now: number) => {
-      const elapsed = now - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setCount(Math.floor(eased * target));
-      if (progress < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }, [inView, target, duration, startOnView]);
+    if (!startOnView) {
+      // Start immediately on mount
+      if (started.current) return;
+      started.current = true;
+      const startTime = performance.now();
+      const step = (now: number) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        setCount(Math.floor(eased * target));
+        if (progress < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+      return;
+    }
+
+    // Use IntersectionObserver directly for robust inView detection
+    const node = ref.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && !started.current) {
+            started.current = true;
+            const startTime = performance.now();
+            const step = (now: number) => {
+              const elapsed = now - startTime;
+              const progress = Math.min(elapsed / duration, 1);
+              const eased = 1 - Math.pow(1 - progress, 3);
+              setCount(Math.floor(eased * target));
+              if (progress < 1) requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+            observer.disconnect();
+          }
+        }
+      },
+      { threshold: 0.1, rootMargin: "0px 0px -50px 0px" }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [target, duration, startOnView]);
 
   return { count, ref };
 }
@@ -586,8 +616,8 @@ export function LandingPage() {
   const setView = useAppStore((s) => s.setView);
   const setAuthMode = useAppStore((s) => s.setAuthMode);
 
-  const lawyersCount = useCountUp(12000, 2500);
-  const contractsCount = useCountUp(50000, 2800);
+  const lawyersCount = useCountUp(12, 2500);
+  const contractsCount = useCountUp(50, 2800);
   const accuracyCount = useCountUp(98, 2000);
   const timeCount = useCountUp(3, 1500);
 

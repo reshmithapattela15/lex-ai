@@ -23,11 +23,14 @@ const CasesView = dynamic(() => import("@/components/dashboard/views/cases").the
 const DictionaryView = dynamic(() => import("@/components/dashboard/views/dictionary").then(m => ({ default: m.DictionaryView })), { ssr: false });
 const NoticesView = dynamic(() => import("@/components/dashboard/views/notices").then(m => ({ default: m.NoticesView })), { ssr: false });
 const TranslateView = dynamic(() => import("@/components/dashboard/views/translate").then(m => ({ default: m.TranslateView })), { ssr: false });
+const TemplatesView = dynamic(() => import("@/components/dashboard/views/templates").then(m => ({ default: m.TemplatesView })), { ssr: false });
 const CalendarView = dynamic(() => import("@/components/dashboard/views/calendar").then(m => ({ default: m.CalendarView })), { ssr: false });
 const InsightsView = dynamic(() => import("@/components/dashboard/views/insights").then(m => ({ default: m.InsightsView })), { ssr: false });
 const HistoryView = dynamic(() => import("@/components/dashboard/views/history").then(m => ({ default: m.HistoryView })), { ssr: false });
+const BookmarksView = dynamic(() => import("@/components/dashboard/views/bookmarks").then(m => ({ default: m.BookmarksView })), { ssr: false });
 const NotificationsView = dynamic(() => import("@/components/dashboard/views/notifications").then(m => ({ default: m.NotificationsView })), { ssr: false });
 const SettingsView = dynamic(() => import("@/components/dashboard/views/settings").then(m => ({ default: m.SettingsView })), { ssr: false });
+const BillingView = dynamic(() => import("@/components/dashboard/views/billing").then(m => ({ default: m.BillingView })), { ssr: false });
 const ProfileView = dynamic(() => import("@/components/dashboard/views/profile").then(m => ({ default: m.ProfileView })), { ssr: false });
 const TeamView = dynamic(() => import("@/components/dashboard/views/team").then(m => ({ default: m.TeamView })), { ssr: false });
 
@@ -60,18 +63,24 @@ export function DashboardShell() {
         return <NoticesView />;
       case "translate":
         return <TranslateView />;
+      case "templates":
+        return <TemplatesView />;
       case "calendar":
         return <CalendarView />;
       case "insights":
         return <InsightsView />;
       case "history":
         return <HistoryView />;
+      case "bookmarks":
+        return <BookmarksView />;
       case "notifications":
         return <NotificationsView />;
       case "team":
         return <TeamView />;
       case "settings":
         return <SettingsView />;
+      case "billing":
+        return <BillingView />;
       case "profile":
         return <ProfileView />;
       default:

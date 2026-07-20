@@ -16,6 +16,7 @@ import {
   Search,
   FileSignature,
   History,
+  Bookmark,
   Settings,
   User,
   Bell,
@@ -34,6 +35,8 @@ import {
   BookOpen,
   CalendarDays,
   Users,
+  CreditCard,
+  FileStack,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -81,9 +84,11 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { id: "dictionary", label: "Legal Dictionary", icon: BookOpen },
       { id: "notices", label: "Legal Notices", icon: FileSignature },
       { id: "translate", label: "Translation", icon: Languages },
+      { id: "templates", label: "Templates", icon: FileStack },
       { id: "calendar", label: "Calendar", icon: CalendarDays },
       { id: "insights", label: "AI Insights", icon: TrendingUp },
       { id: "history", label: "History", icon: History },
+      { id: "bookmarks", label: "Bookmarks", icon: Bookmark },
     ],
   },
   {
@@ -92,6 +97,7 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { id: "team", label: "Team Workspace", icon: Users },
       { id: "notifications", label: "Notifications", icon: Bell },
       { id: "settings", label: "Settings", icon: Settings },
+      { id: "billing", label: "Billing", icon: CreditCard },
       { id: "profile", label: "Profile", icon: User },
     ],
   },

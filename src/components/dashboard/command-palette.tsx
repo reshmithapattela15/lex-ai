@@ -11,6 +11,7 @@ import {
   Search,
   FileSignature,
   History,
+  Bookmark,
   Settings,
   User,
   TrendingUp,
@@ -19,6 +20,8 @@ import {
   Loader2,
   BookOpen,
   Languages,
+  CreditCard,
+  FileStack,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -48,9 +51,12 @@ const commands: {
   { id: "dictionary", label: "Legal Dictionary", icon: BookOpen, group: "Legal Tools" },
   { id: "notices", label: "Legal Notices", icon: FileSignature, group: "Legal Tools" },
   { id: "translate", label: "Translation", icon: Languages, group: "Legal Tools" },
+  { id: "templates", label: "Templates", icon: FileStack, group: "Legal Tools" },
   { id: "insights", label: "AI Insights", icon: TrendingUp, group: "Legal Tools" },
   { id: "history", label: "History", icon: History, group: "Account" },
+  { id: "bookmarks", label: "Bookmarks", icon: Bookmark, group: "Legal Tools" },
   { id: "settings", label: "Settings", icon: Settings, group: "Account" },
+  { id: "billing", label: "Billing", icon: CreditCard, group: "Account" },
   { id: "profile", label: "Profile", icon: User, group: "Account" },
 ];
 
