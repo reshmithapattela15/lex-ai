@@ -24,6 +24,8 @@ import {
   FileStack,
   HelpCircle,
   GitBranch,
+  ShieldCheck,
+  FileSearch,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -55,6 +57,8 @@ const commands: {
   { id: "notices", label: "Legal Notices", icon: FileSignature, group: "Legal Tools" },
   { id: "translate", label: "Translation", icon: Languages, group: "Legal Tools" },
   { id: "templates", label: "Templates", icon: FileStack, group: "Legal Tools" },
+  { id: "summarizer", label: "AI Summarizer", icon: FileSearch, group: "Legal Tools" },
+  { id: "compliance", label: "Compliance Check", icon: ShieldCheck, group: "Legal Tools" },
   { id: "insights", label: "AI Insights", icon: TrendingUp, group: "Legal Tools" },
   { id: "history", label: "History", icon: History, group: "Account" },
   { id: "bookmarks", label: "Bookmarks", icon: Bookmark, group: "Legal Tools" },

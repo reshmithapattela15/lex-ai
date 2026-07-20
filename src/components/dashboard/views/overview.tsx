@@ -447,6 +447,121 @@ export function OverviewView() {
       {/* A. AI Document Summary Widget */}
       <AISummaryCard key={summaryRefreshKey} />
 
+      {/* Productivity Score + Mini Stats */}
+      <div className="grid lg:grid-cols-3 gap-4">
+        {/* Productivity Score Radial Gauge */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2, duration: 0.5 }}
+          className="lg:col-span-1"
+        >
+          <Card className="glass-card h-full">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-base">Productivity Score</CardTitle>
+                  <CardDescription className="text-xs">This week vs last week</CardDescription>
+                </div>
+                <Badge variant="secondary" className="gap-1 text-emerald-600 bg-emerald-500/10 border-emerald-500/20">
+                  <TrendingUp className="h-3 w-3" />
+                  +18%
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center justify-center pt-2">
+              <div className="relative w-32 h-32">
+                <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" strokeWidth="8" className="text-secondary/30" />
+                  <motion.circle
+                    cx="50"
+                    cy="50"
+                    r="42"
+                    fill="none"
+                    stroke="url(#productivityGradient)"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 42}
+                    initial={{ strokeDashoffset: 2 * Math.PI * 42 }}
+                    animate={{ strokeDashoffset: 2 * Math.PI * 42 * (1 - 0.78) }}
+                    transition={{ delay: 0.5, duration: 1.2, ease: "easeOut" }}
+                  />
+                  <defs>
+                    <linearGradient id="productivityGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#8b4513" />
+                      <stop offset="50%" stopColor="#10b981" />
+                      <stop offset="100%" stopColor="#f59e0b" />
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.5 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 1, duration: 0.4 }}
+                    className="text-3xl font-bold gradient-text"
+                  >
+                    78
+                  </motion.div>
+                  <span className="text-[10px] text-muted-foreground uppercase tracking-wider">out of 100</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 w-full mt-4 text-center">
+                <div>
+                  <div className="text-xs font-semibold text-emerald-600">12</div>
+                  <div className="text-[10px] text-muted-foreground">Reviewed</div>
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-amber-600">8</div>
+                  <div className="text-[10px] text-muted-foreground">Pending</div>
+                </div>
+                <div>
+                  <div className="text-xs font-semibold text-red-600">3</div>
+                  <div className="text-[10px] text-muted-foreground">Overdue</div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Mini Stats Grid */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3, duration: 0.5 }}
+          className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-3"
+        >
+          {[
+            { label: "Avg Review Time", value: "4.2m", change: "-32%", icon: Clock, color: "text-emerald-600", bg: "bg-emerald-500/10" },
+            { label: "Risk Mitigation", value: "87%", change: "+12%", icon: ShieldCheck, color: "text-amber-600", bg: "bg-amber-500/10" },
+            { label: "AI Accuracy", value: "98.4%", change: "+2.1%", icon: Sparkles, color: "text-primary", bg: "bg-primary/10" },
+            { label: "Active Matters", value: "14", change: "+3", icon: FileText, color: "text-teal-600", bg: "bg-teal-500/10" },
+            { label: "Team Members", value: "6", change: "+1", icon: MessageSquare, color: "text-orange-600", bg: "bg-orange-500/10" },
+            { label: "Storage Used", value: "1.2 GB", change: "of 10 GB", icon: Activity, color: "text-purple-600", bg: "bg-purple-500/10" },
+          ].map((stat, i) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.4 + i * 0.05, duration: 0.3 }}
+            >
+              <Card className="card-hover h-full">
+                <CardContent className="p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${stat.bg}`}>
+                      <stat.icon className={`h-3.5 w-3.5 ${stat.color}`} />
+                    </div>
+                    <span className="text-[10px] font-medium text-muted-foreground">{stat.change}</span>
+                  </div>
+                  <div className="text-lg font-bold">{stat.value}</div>
+                  <div className="text-[10px] text-muted-foreground">{stat.label}</div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </motion.div>
+      </div>
+
       {/* Quick Actions */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {quickActions.map((action, i) => (

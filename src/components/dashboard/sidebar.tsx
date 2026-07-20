@@ -39,6 +39,8 @@ import {
   FileStack,
   GitBranch,
   HelpCircle,
+  ShieldCheck,
+  FileSearch,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -88,6 +90,8 @@ const navSections: { title: string; items: NavItem[] }[] = [
       { id: "notices", label: "Legal Notices", icon: FileSignature },
       { id: "translate", label: "Translation", icon: Languages },
       { id: "templates", label: "Templates", icon: FileStack },
+      { id: "summarizer", label: "AI Summarizer", icon: FileSearch },
+      { id: "compliance", label: "Compliance Check", icon: ShieldCheck },
       { id: "calendar", label: "Calendar", icon: CalendarDays },
       { id: "insights", label: "AI Insights", icon: TrendingUp },
       { id: "history", label: "History", icon: History },

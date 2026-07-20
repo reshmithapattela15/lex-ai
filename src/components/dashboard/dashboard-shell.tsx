@@ -35,6 +35,8 @@ const ProfileView = dynamic(() => import("@/components/dashboard/views/profile")
 const TeamView = dynamic(() => import("@/components/dashboard/views/team").then(m => ({ default: m.TeamView })), { ssr: false });
 const VersionsView = dynamic(() => import("@/components/dashboard/views/versions").then(m => ({ default: m.VersionsView })), { ssr: false });
 const HelpView = dynamic(() => import("@/components/dashboard/views/help").then(m => ({ default: m.HelpView })), { ssr: false });
+const ComplianceView = dynamic(() => import("@/components/dashboard/views/compliance").then(m => ({ default: m.ComplianceView })), { ssr: false });
+const SummarizerView = dynamic(() => import("@/components/dashboard/views/summarizer").then(m => ({ default: m.SummarizerView })), { ssr: false });
 
 export function DashboardShell() {
   const [collapsed, setCollapsed] = useState(false);
@@ -67,10 +69,14 @@ export function DashboardShell() {
         return <TranslateView />;
       case "templates":
         return <TemplatesView />;
+      case "summarizer":
+        return <SummarizerView />;
       case "calendar":
         return <CalendarView />;
       case "insights":
         return <InsightsView />;
+      case "compliance":
+        return <ComplianceView />;
       case "history":
         return <HistoryView />;
       case "bookmarks":
