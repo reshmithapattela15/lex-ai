@@ -27,7 +27,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ risks: existing, score });
     }
 
-    const content = document.content || "Sample legal document";
+    const content = document.content || "";
+    if (!content.trim()) {
+      return NextResponse.json(
+        { error: "This document has no text content to analyze. Please upload a text-based file." },
+        { status: 400 }
+      );
+    }
     const result = await aiJSON(
       LEGAL_PROMPTS.RISK_DETECTION,
       `Analyze this document for legal risks:\n\n${content}`
@@ -35,7 +41,15 @@ export async function POST(req: NextRequest) {
 
     const riskList = (result as any).risks || [];
     const overallScore = (result as any).overallScore || "low";
-    const created = [];
+    const created: Array<{
+      id: string;
+      createdAt: Date;
+      documentId: string;
+      type: string;
+      severity: string;
+      text: string;
+      suggestion: string;
+    }> = [];
 
     for (const r of riskList) {
       const risk = await db.risk.create({

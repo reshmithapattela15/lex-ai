@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 
-// Mock data types
+// ---------- Types ----------
 interface SharedWith {
   id: string;
   name: string;
@@ -32,159 +33,153 @@ interface ShareActivity {
   icon: string;
 }
 
-// Mock data
-const initialSharedDocuments: SharedDocument[] = [
-  {
-    id: "s1",
-    title: "NDA_Agreement.pdf",
-    fileType: "PDF",
-    icon: "FileText",
-    sharedWith: [
-      { id: "u1", name: "Sarah Mitchell", email: "sarah@lexai.com", avatar: "SM", permission: "full_access" },
-      { id: "u2", name: "John Carter", email: "john@lawfirm.com", avatar: "JC", permission: "can_edit" },
-      { id: "u3", name: "Emily Rodriguez", email: "emily@lexai.com", avatar: "ER", permission: "can_view" },
-    ],
-    publicLink: true,
-    linkExpiry: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-    updatedAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-  },
-  {
-    id: "s2",
-    title: "Employment_Contract.docx",
-    fileType: "DOCX",
-    icon: "FileText",
-    sharedWith: [
-      { id: "u4", name: "Mike Chen", email: "mike@lexai.com", avatar: "MC", permission: "can_edit" },
-      { id: "u2", name: "John Carter", email: "john@lawfirm.com", avatar: "JC", permission: "can_view" },
-    ],
-    publicLink: false,
-    linkExpiry: null,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
-  },
-  {
-    id: "s3",
-    title: "Service_Agreement.pdf",
-    fileType: "PDF",
-    icon: "FileText",
-    sharedWith: [
-      { id: "u1", name: "Sarah Mitchell", email: "sarah@lexai.com", avatar: "SM", permission: "full_access" },
-    ],
-    publicLink: true,
-    linkExpiry: null,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
-    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 12).toISOString(),
-  },
-  {
-    id: "s4",
-    title: "Partnership_Deed.pdf",
-    fileType: "PDF",
-    icon: "FileText",
-    sharedWith: [
-      { id: "u5", name: "Alex Thompson", email: "alex@external.com", avatar: "AT", permission: "can_view" },
-      { id: "u6", name: "Diana Patel", email: "diana@partner.com", avatar: "DP", permission: "can_view" },
-      { id: "u3", name: "Emily Rodriguez", email: "emily@lexai.com", avatar: "ER", permission: "can_edit" },
-      { id: "u4", name: "Mike Chen", email: "mike@lexai.com", avatar: "MC", permission: "full_access" },
-    ],
-    publicLink: true,
-    linkExpiry: new Date(Date.now() + 1000 * 60 * 60 * 24 * 3).toISOString(),
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 72).toISOString(),
-    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-  },
-  {
-    id: "s5",
-    title: "Lease_Agreement_2024.pdf",
-    fileType: "PDF",
-    icon: "FileText",
-    sharedWith: [
-      { id: "u2", name: "John Carter", email: "john@lawfirm.com", avatar: "JC", permission: "can_edit" },
-    ],
-    publicLink: false,
-    linkExpiry: null,
-    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 96).toISOString(),
-    updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 48).toISOString(),
-  },
-];
+// Permission metadata stored on a share HistoryItem looks like:
+// { type: "share" | "public_link" | "revoke" | "permission", documentId, documentTitle,
+//   shareWith?: { name, email, permission }, publicLink?: boolean, linkExpiry?: string|null }
 
-const initialActivities: ShareActivity[] = [
-  {
-    id: "a1",
-    action: "shared",
-    actor: "You",
-    target: "sarah@lexai.com",
-    documentTitle: "NDA_Agreement.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
-    icon: "share",
-  },
-  {
-    id: "a2",
-    action: "viewed",
-    actor: "Alex",
-    target: "",
-    documentTitle: "Employment_Contract.docx",
-    timestamp: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
-    icon: "eye",
-  },
-  {
-    id: "a3",
-    action: "public_link_created",
-    actor: "You",
-    target: "",
-    documentTitle: "Service_Agreement.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-    icon: "link",
-  },
-  {
-    id: "a4",
-    action: "shared",
-    actor: "You",
-    target: "john@lawfirm.com",
-    documentTitle: "Partnership_Deed.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-    icon: "share",
-  },
-  {
-    id: "a5",
-    action: "permission_changed",
-    actor: "You",
-    target: "mike@lexai.com to Full Access",
-    documentTitle: "Partnership_Deed.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
-    icon: "shield",
-  },
-  {
-    id: "a6",
-    action: "access_revoked",
-    actor: "You",
-    target: "old@partner.com",
-    documentTitle: "Lease_Agreement_2024.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
-    icon: "x-circle",
-  },
-  {
-    id: "a7",
-    action: "downloaded",
-    actor: "Emily",
-    target: "",
-    documentTitle: "NDA_Agreement.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 8).toISOString(),
-    icon: "download",
-  },
-  {
-    id: "a8",
-    action: "public_link_created",
-    actor: "You",
-    target: "",
-    documentTitle: "Partnership_Deed.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 12).toISOString(),
-    icon: "link",
-  },
-];
+function parseShareMeta(raw: string): Record<string, any> {
+  try {
+    return JSON.parse(raw || "{}");
+  } catch {
+    return {};
+  }
+}
 
-// In-memory store
-let sharedDocuments = [...initialSharedDocuments];
-let activities = [...initialActivities];
+function initialsFromEmail(email: string): string {
+  return email.slice(0, 2).toUpperCase();
+}
+
+function nameFromEmail(email: string): string {
+  return email.split("@")[0].replace(/[._-]+/g, " ");
+}
+
+// Rebuild the current shared-document list from the user's share HistoryItems.
+// This is the single source of truth — no in-memory mock state.
+async function buildSharedDocuments(userId: string): Promise<SharedDocument[]> {
+  const shareEvents = await db.historyItem.findMany({
+    where: { userId, action: "share" },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const byDoc = new Map<string, SharedDocument>();
+
+  for (const event of shareEvents) {
+    const meta = parseShareMeta(event.meta);
+    const docId = meta.documentId || `doc-${event.id}`;
+    const docTitle = meta.documentTitle || event.title || "Untitled document";
+
+    let doc = byDoc.get(docId);
+    if (!doc) {
+      doc = {
+        id: docId,
+        title: docTitle,
+        fileType: meta.fileType || "PDF",
+        icon: "FileText",
+        sharedWith: [],
+        publicLink: false,
+        linkExpiry: null,
+        createdAt: event.createdAt.toISOString(),
+        updatedAt: event.createdAt.toISOString(),
+      };
+      byDoc.set(docId, doc);
+    }
+
+    doc.updatedAt = event.createdAt.toISOString();
+
+    if (meta.type === "share" && meta.shareWith) {
+      const email: string = meta.shareWith.email || "";
+      const existingIdx = doc.sharedWith.findIndex(
+        (s) => s.email.toLowerCase() === email.toLowerCase()
+      );
+      const entry: SharedWith = {
+        id: `${docId}-${email}`,
+        name: meta.shareWith.name || nameFromEmail(email),
+        email,
+        avatar: initialsFromEmail(email),
+        permission: meta.shareWith.permission || "can_view",
+      };
+      if (existingIdx >= 0) {
+        doc.sharedWith[existingIdx] = entry;
+      } else {
+        doc.sharedWith.push(entry);
+      }
+    }
+
+    if (meta.type === "public_link") {
+      doc.publicLink = Boolean(meta.publicLink);
+      doc.linkExpiry = meta.linkExpiry ?? null;
+    }
+
+    if (meta.type === "revoke_user" && meta.email) {
+      doc.sharedWith = doc.sharedWith.filter(
+        (s) => s.email.toLowerCase() !== String(meta.email).toLowerCase()
+      );
+    }
+
+    if (meta.type === "revoke_all") {
+      // Drop the document entirely from the active list
+      byDoc.delete(docId);
+    }
+  }
+
+  // Return newest-updated first, excluding any docs with no remaining access
+  return Array.from(byDoc.values())
+    .filter((d) => d.sharedWith.length > 0 || d.publicLink)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+async function buildShareActivities(userId: string): Promise<ShareActivity[]> {
+  const shareEvents = await db.historyItem.findMany({
+    where: { userId, action: "share" },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+
+  return shareEvents.map((event) => {
+    const meta = parseShareMeta(event.meta);
+    let action = "shared";
+    let icon = "share";
+    let target = "";
+
+    switch (meta.type) {
+      case "public_link":
+        action = meta.publicLink ? "public_link_created" : "public_link_disabled";
+        icon = meta.publicLink ? "link" : "link-off";
+        break;
+      case "revoke_user":
+        action = "access_revoked";
+        icon = "x-circle";
+        target = meta.email || "";
+        break;
+      case "revoke_all":
+        action = "access_revoked";
+        icon = "x-circle";
+        target = "all users";
+        break;
+      case "permission":
+        action = "permission_changed";
+        icon = "shield";
+        target = meta.target || "";
+        break;
+      case "share":
+      default:
+        action = "shared";
+        icon = "share";
+        target = meta.shareWith?.email || "";
+        break;
+    }
+
+    return {
+      id: event.id,
+      action,
+      actor: event.title?.includes("You") ? "You" : (meta.actor || "You"),
+      target,
+      documentTitle: meta.documentTitle || event.title || "Untitled document",
+      timestamp: event.createdAt.toISOString(),
+      icon,
+    };
+  });
+}
 
 export async function GET() {
   try {
@@ -193,19 +188,26 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const sharedDocsCount = sharedDocuments.length;
-    const activeLinksCount = sharedDocuments.filter((d) => d.publicLink).length;
-    const teamAccessCount = sharedDocuments.reduce(
-      (acc, d) => acc + d.sharedWith.filter((s) => !s.email.includes("external") && !s.email.includes("partner")).length,
+    const [documents, activities] = await Promise.all([
+      buildSharedDocuments(user.id),
+      buildShareActivities(user.id),
+    ]);
+
+    const sharedDocsCount = documents.length;
+    const activeLinksCount = documents.filter((d) => d.publicLink).length;
+    const teamAccessCount = documents.reduce(
+      (acc, d) => acc + d.sharedWith.length,
       0
     );
-    const externalSharesCount = sharedDocuments.reduce(
-      (acc, d) => acc + d.sharedWith.filter((s) => s.email.includes("external") || s.email.includes("partner")).length,
+    const externalSharesCount = documents.reduce(
+      (acc, d) =>
+        acc +
+        d.sharedWith.filter((s) => !s.email.endsWith("@lexai.com")).length,
       0
     );
 
     return NextResponse.json({
-      documents: sharedDocuments,
+      documents,
       activities,
       stats: {
         sharedDocsCount,
@@ -230,7 +232,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { documentTitle, fileType, shareWithEmail, permission, message, publicLink, linkExpiry } = await req.json();
+    const {
+      documentTitle,
+      fileType,
+      shareWithEmail,
+      permission,
+      message,
+      publicLink,
+      linkExpiry,
+    } = await req.json();
 
     if (!documentTitle) {
       return NextResponse.json(
@@ -239,40 +249,58 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const shareWith = shareWithEmail
+      ? {
+          name: nameFromEmail(shareWithEmail),
+          email: shareWithEmail,
+          permission: permission || "can_view",
+        }
+      : null;
+
+    const event = await db.historyItem.create({
+      data: {
+        userId: user.id,
+        action: "share",
+        title: shareWithEmail
+          ? `Shared "${documentTitle}" with ${shareWithEmail}`
+          : `Created public link for "${documentTitle}"`,
+        meta: JSON.stringify({
+          type: shareWithEmail ? "share" : "public_link",
+          documentId: `doc-${Date.now()}`,
+          documentTitle,
+          fileType: fileType || "PDF",
+          shareWith,
+          publicLink: publicLink || false,
+          linkExpiry: linkExpiry || null,
+          message: message || "",
+          actor: user.name || user.email,
+          timestamp: new Date().toISOString(),
+        }),
+      },
+    });
+
+    // Rebuild the affected document from the event log so we can return it
     const newShare: SharedDocument = {
-      id: `s${Date.now()}`,
+      id: `doc-${Date.now()}`,
       title: documentTitle,
       fileType: fileType || "PDF",
       icon: "FileText",
-      sharedWith: shareWithEmail
+      sharedWith: shareWith
         ? [
             {
-              id: `u${Date.now()}`,
-              name: shareWithEmail.split("@")[0],
-              email: shareWithEmail,
-              avatar: shareWithEmail.slice(0, 2).toUpperCase(),
-              permission: permission || "can_view",
+              id: `doc-${Date.now()}-${shareWith.email}`,
+              name: shareWith.name,
+              email: shareWith.email,
+              avatar: initialsFromEmail(shareWith.email),
+              permission: shareWith.permission,
             },
           ]
         : [],
       publicLink: publicLink || false,
       linkExpiry: linkExpiry || null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: event.createdAt.toISOString(),
+      updatedAt: event.createdAt.toISOString(),
     };
-
-    sharedDocuments.unshift(newShare);
-
-    // Add activity
-    activities.unshift({
-      id: `a${Date.now()}`,
-      action: shareWithEmail ? "shared" : "public_link_created",
-      actor: user.name || "You",
-      target: shareWithEmail || "",
-      documentTitle,
-      timestamp: new Date().toISOString(),
-      icon: shareWithEmail ? "share" : "link",
-    });
 
     return NextResponse.json({
       success: true,
@@ -294,7 +322,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { documentId, publicLink, userId: targetUserId, permission } = await req.json();
+    const { documentId, documentTitle, publicLink, userId: targetUserId, permission } = await req.json();
 
     if (!documentId) {
       return NextResponse.json(
@@ -303,59 +331,60 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const docIndex = sharedDocuments.findIndex((d) => d.id === documentId);
-    if (docIndex === -1) {
-      return NextResponse.json(
-        { error: "Document not found" },
-        { status: 404 }
-      );
-    }
-
     // Update public link toggle
     if (typeof publicLink === "boolean") {
-      sharedDocuments[docIndex] = {
-        ...sharedDocuments[docIndex],
-        publicLink,
-        updatedAt: new Date().toISOString(),
-      };
+      const event = await db.historyItem.create({
+        data: {
+          userId: user.id,
+          action: "share",
+          title: `${publicLink ? "Enabled" : "Disabled"} public link for "${documentTitle || "document"}"`,
+          meta: JSON.stringify({
+            type: "public_link",
+            documentId,
+            documentTitle: documentTitle || "Untitled document",
+            publicLink,
+            actor: user.name || user.email,
+            timestamp: new Date().toISOString(),
+          }),
+        },
+      });
 
-      activities.unshift({
-        id: `a${Date.now()}`,
-        action: publicLink ? "public_link_created" : "public_link_disabled",
-        actor: user.name || "You",
-        target: "",
-        documentTitle: sharedDocuments[docIndex].title,
-        timestamp: new Date().toISOString(),
-        icon: publicLink ? "link" : "link-off",
+      return NextResponse.json({
+        success: true,
+        eventId: event.id,
       });
     }
 
     // Update permission for a specific user
     if (targetUserId && permission) {
-      const userIndex = sharedDocuments[docIndex].sharedWith.findIndex(
-        (s) => s.id === targetUserId
-      );
-      if (userIndex !== -1) {
-        const oldPermission = sharedDocuments[docIndex].sharedWith[userIndex].permission;
-        sharedDocuments[docIndex].sharedWith[userIndex].permission = permission;
-        sharedDocuments[docIndex].updatedAt = new Date().toISOString();
+      // targetUserId is encoded as `${docId}-${email}`
+      const email = targetUserId.includes("-")
+        ? targetIdToEmail(targetUserId)
+        : targetUserId;
 
-        activities.unshift({
-          id: `a${Date.now() + 1}`,
-          action: "permission_changed",
-          actor: user.name || "You",
-          target: `${sharedDocuments[docIndex].sharedWith[userIndex].email} to ${permission.replace("_", " ")}`,
-          documentTitle: sharedDocuments[docIndex].title,
-          timestamp: new Date().toISOString(),
-          icon: "shield",
-        });
-      }
+      const event = await db.historyItem.create({
+        data: {
+          userId: user.id,
+          action: "share",
+          title: `Changed permission for ${email} to ${permission.replace("_", " ")}`,
+          meta: JSON.stringify({
+            type: "permission",
+            documentId,
+            documentTitle: documentTitle || "Untitled document",
+            target: `${email} to ${permission.replace("_", " ")}`,
+            actor: user.name || user.email,
+            timestamp: new Date().toISOString(),
+          }),
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        eventId: event.id,
+      });
     }
 
-    return NextResponse.json({
-      success: true,
-      document: sharedDocuments[docIndex],
-    });
+    return NextResponse.json({ error: "No update specified" }, { status: 400 });
   } catch (error) {
     console.error("Shares PATCH error:", error);
     return NextResponse.json(
@@ -365,6 +394,17 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+function targetIdToEmail(targetUserId: string): string {
+  // Encoded as `${docId}-${email}`; everything after the last dash-segment that
+  // contains "@" is the email.
+  const atIdx = targetUserId.lastIndexOf("@");
+  if (atIdx === -1) return targetUserId;
+  // Walk back to the preceding "-"
+  let dashIdx = targetUserId.lastIndexOf("-", atIdx);
+  if (dashIdx === -1) return targetUserId;
+  return targetUserId.slice(dashIdx + 1);
+}
+
 export async function DELETE(req: NextRequest) {
   try {
     const user = await getCurrentUser();
@@ -372,7 +412,7 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { documentId, userId: targetUserId } = await req.json();
+    const { documentId, documentTitle, userId: targetUserId } = await req.json();
 
     if (!documentId) {
       return NextResponse.json(
@@ -381,48 +421,37 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const docIndex = sharedDocuments.findIndex((d) => d.id === documentId);
-    if (docIndex === -1) {
-      return NextResponse.json(
-        { error: "Document not found" },
-        { status: 404 }
-      );
-    }
-
     if (targetUserId) {
-      // Revoke access for specific user
-      const targetUser = sharedDocuments[docIndex].sharedWith.find(
-        (s) => s.id === targetUserId
-      );
-      if (targetUser) {
-        sharedDocuments[docIndex].sharedWith = sharedDocuments[
-          docIndex
-        ].sharedWith.filter((s) => s.id !== targetUserId);
-        sharedDocuments[docIndex].updatedAt = new Date().toISOString();
-
-        activities.unshift({
-          id: `a${Date.now()}`,
-          action: "access_revoked",
-          actor: user.name || "You",
-          target: targetUser.email,
-          documentTitle: sharedDocuments[docIndex].title,
-          timestamp: new Date().toISOString(),
-          icon: "x-circle",
-        });
-      }
+      const email = targetIdToEmail(targetUserId);
+      await db.historyItem.create({
+        data: {
+          userId: user.id,
+          action: "share",
+          title: `Revoked access for ${email} on "${documentTitle || "document"}"`,
+          meta: JSON.stringify({
+            type: "revoke_user",
+            documentId,
+            documentTitle: documentTitle || "Untitled document",
+            email,
+            actor: user.name || user.email,
+            timestamp: new Date().toISOString(),
+          }),
+        },
+      });
     } else {
-      // Revoke all access / remove entire shared document
-      const removed = sharedDocuments[docIndex];
-      sharedDocuments = sharedDocuments.filter((d) => d.id !== documentId);
-
-      activities.unshift({
-        id: `a${Date.now()}`,
-        action: "access_revoked",
-        actor: user.name || "You",
-        target: "all users",
-        documentTitle: removed.title,
-        timestamp: new Date().toISOString(),
-        icon: "x-circle",
+      await db.historyItem.create({
+        data: {
+          userId: user.id,
+          action: "share",
+          title: `Revoked all access for "${documentTitle || "document"}"`,
+          meta: JSON.stringify({
+            type: "revoke_all",
+            documentId,
+            documentTitle: documentTitle || "Untitled document",
+            actor: user.name || user.email,
+            timestamp: new Date().toISOString(),
+          }),
+        },
       });
     }
 

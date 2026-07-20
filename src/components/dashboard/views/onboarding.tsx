@@ -78,7 +78,6 @@ interface OnboardingData {
     riskThreshold: string;
     summaryType: string;
   };
-  sampleDocuments: string[];
 }
 
 interface PracticeArea {
@@ -86,13 +85,6 @@ interface PracticeArea {
   label: string;
   icon: typeof Scale;
   description: string;
-}
-
-interface SampleDoc {
-  id: string;
-  label: string;
-  description: string;
-  type: string;
 }
 
 // ---------- Static Data ----------
@@ -222,27 +214,6 @@ const SUMMARY_OPTIONS = [
   { value: "keypoints", label: "Key Points", description: "Bullet-point highlights only" },
 ];
 
-const SAMPLE_DOCS: SampleDoc[] = [
-  {
-    id: "nda",
-    label: "Non-Disclosure Agreement",
-    description: "Mutual NDA between two parties",
-    type: "Contract",
-  },
-  {
-    id: "employment",
-    label: "Employment Contract",
-    description: "Standard employment agreement",
-    type: "Agreement",
-  },
-  {
-    id: "service",
-    label: "Service Agreement",
-    description: "Professional services contract",
-    type: "Agreement",
-  },
-];
-
 const FEATURE_CARDS = [
   {
     icon: FileText,
@@ -301,7 +272,6 @@ export function OnboardingView() {
       riskThreshold: "balanced",
       summaryType: "executive",
     },
-    sampleDocuments: [],
   });
   const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
   const [serverCompleted, setServerCompleted] = useState(false);
@@ -428,20 +398,12 @@ export function OnboardingView() {
       preferences: { ...prev.preferences, [key]: value },
     }));
 
-  const toggleSampleDoc = (id: string) =>
-    setData((prev) => ({
-      ...prev,
-      sampleDocuments: prev.sampleDocuments.includes(id)
-        ? prev.sampleDocuments.filter((d) => d !== id)
-        : [...prev.sampleDocuments, id],
-    }));
-
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
     const names = Array.from(files).map((f) => f.name);
     setUploadedFiles((prev) => [...prev, ...names]);
-    toast.success(`Added ${names.length} sample document${names.length > 1 ? "s" : ""}`);
+    toast.success(`Added ${names.length} document${names.length > 1 ? "s" : ""}`);
   };
 
   // ---------- Validation per step ----------
@@ -667,9 +629,7 @@ export function OnboardingView() {
                     {currentStep.id === "documents" && (
                       <DocumentsStep
                         uploadedFiles={uploadedFiles}
-                        sampleDocuments={data.sampleDocuments}
                         onUpload={handleFileUpload}
-                        onToggleSample={toggleSampleDoc}
                       />
                     )}
                     {currentStep.id === "complete" && (
@@ -1101,14 +1061,10 @@ function PreferencesStep({
 
 function DocumentsStep({
   uploadedFiles,
-  sampleDocuments,
   onUpload,
-  onToggleSample,
 }: {
   uploadedFiles: string[];
-  sampleDocuments: string[];
   onUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onToggleSample: (id: string) => void;
 }) {
   return (
     <div className="space-y-6">
@@ -1120,7 +1076,7 @@ function DocumentsStep({
         >
           <Upload className="h-6 w-6 text-white" />
         </motion.div>
-        <h4 className="text-sm font-semibold">Upload sample documents</h4>
+        <h4 className="text-sm font-semibold">Upload your documents</h4>
         <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
           Optional — we&apos;ll use them to calibrate risk detection and AI
           summaries for your contracts. Supported: PDF, DOCX, TXT.
@@ -1139,9 +1095,11 @@ function DocumentsStep({
               className="sr-only"
             />
           </label>
-          <span className="text-xs text-muted-foreground">or pick a sample below</span>
+          <span className="text-xs text-muted-foreground">
+            You can also skip this step and upload later
+          </span>
         </div>
-        {uploadedFiles.length > 0 && (
+        {uploadedFiles.length > 0 ? (
           <motion.ul
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1157,82 +1115,13 @@ function DocumentsStep({
               </li>
             ))}
           </motion.ul>
+        ) : (
+          <p className="mx-auto mt-4 max-w-md text-xs text-muted-foreground italic">
+            No files selected yet.
+          </p>
         )}
       </div>
-
-      <div>
-        <h4 className="mb-2 text-sm font-semibold">Or add example documents</h4>
-        <p className="mb-3 text-xs text-muted-foreground">
-          Click a card to add a pre-built sample. You can remove it later.
-        </p>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {SAMPLE_DOCS.map((doc, idx) => {
-            const added = sampleDocuments.includes(doc.id);
-            return (
-              <motion.button
-                key={doc.id}
-                type="button"
-                onClick={() => onToggleSample(doc.id)}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.06 }}
-                whileHover={{ y: -4 }}
-                whileTap={{ scale: 0.98 }}
-                className={`group relative flex h-full flex-col items-start gap-2 rounded-xl border p-4 text-left transition-all ${
-                  added
-                    ? "border-primary bg-accent/30 ring-1 ring-primary/40"
-                    : "border-border hover:border-primary/40 hover:bg-accent/10"
-                }`}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <div
-                    className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                      added ? "gradient-bg shadow" : "bg-muted"
-                    }`}
-                  >
-                    <FileText
-                      className={`h-4 w-4 ${added ? "text-white" : "text-muted-foreground"}`}
-                    />
-                  </div>
-                  <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full border text-xs ${
-                      added
-                        ? "gradient-bg border-transparent text-white"
-                        : "border-border text-transparent"
-                    }`}
-                  >
-                    {added ? <Check className="h-3 w-3" /> : <Plus />}
-                  </span>
-                </div>
-                <p className="text-sm font-semibold">{doc.label}</p>
-                <p className="text-xs text-muted-foreground">{doc.description}</p>
-                <Badge variant="secondary" className="text-[10px]">
-                  {doc.type}
-                </Badge>
-              </motion.button>
-            );
-          })}
-        </div>
-      </div>
     </div>
-  );
-}
-
-// Small inline "+" icon to avoid extra imports
-function Plus() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-2.5 w-2.5"
-    >
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
   );
 }
 

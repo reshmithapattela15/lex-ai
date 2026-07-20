@@ -70,7 +70,7 @@ export function ChatView() {
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
-  const [feedbackMap, setFeedbackMap] = useState<Record<string, "up" | "down">>({});
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, "up" | "down" | undefined>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);

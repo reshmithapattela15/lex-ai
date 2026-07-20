@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 
-// Mock data stored in memory
+// ---------- Types ----------
 interface TeamMember {
   id: string;
   name: string;
@@ -21,133 +22,111 @@ interface ActivityItem {
   icon: string;
 }
 
-const initialMembers: TeamMember[] = [
-  {
-    id: "m1",
-    name: "Sarah Mitchell",
-    email: "sarah@lexai.com",
-    role: "Admin",
-    status: "Active",
-    lastActive: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
-    avatar: "SM",
-  },
-  {
-    id: "m2",
-    name: "John Carter",
-    email: "john@lexai.com",
-    role: "Editor",
-    status: "Active",
-    lastActive: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
-    avatar: "JC",
-  },
-  {
-    id: "m3",
-    name: "Emily Rodriguez",
-    email: "emily@lexai.com",
-    role: "Editor",
-    status: "Active",
-    lastActive: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
-    avatar: "ER",
-  },
-  {
-    id: "m4",
-    name: "Mike Chen",
-    email: "mike@lexai.com",
-    role: "Viewer",
-    status: "Active",
-    lastActive: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-    avatar: "MC",
-  },
-  {
-    id: "m5",
-    name: "Alex Thompson",
-    email: "alex@lawfirm.com",
-    role: "Viewer",
-    status: "Invited",
-    lastActive: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    avatar: "AT",
-  },
-  {
-    id: "m6",
-    name: "Diana Patel",
-    email: "diana@lexai.com",
-    role: "Editor",
-    status: "Inactive",
-    lastActive: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString(),
-    avatar: "DP",
-  },
-];
+// Member metadata is stored on HistoryItems with action="team".
+// Meta shape: { type: "invite"|"role_change"|"remove", email, role?, from?, to?, actor, timestamp }
+function parseTeamMeta(raw: string): Record<string, any> {
+  try {
+    return JSON.parse(raw || "{}");
+  } catch {
+    return {};
+  }
+}
 
-const initialActivity: ActivityItem[] = [
-  {
-    id: "a1",
-    user: "John Carter",
-    action: "uploaded",
-    target: "NDA_Agreement.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 10).toISOString(),
-    icon: "upload",
-  },
-  {
-    id: "a2",
-    user: "Emily Rodriguez",
-    action: "reviewed",
-    target: "Contract_v2.docx",
-    timestamp: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-    icon: "review",
-  },
-  {
-    id: "a3",
-    user: "Mike Chen",
-    action: "changed role of",
-    target: "alex@lawfirm.com to Viewer",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
-    icon: "role",
-  },
-  {
-    id: "a4",
-    user: "Sarah Mitchell",
-    action: "shared",
-    target: "Partnership_Agreement.pdf with team",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 3).toISOString(),
-    icon: "share",
-  },
-  {
-    id: "a5",
-    user: "John Carter",
-    action: "edited",
-    target: "Employment_Contract.docx",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
-    icon: "edit",
-  },
-  {
-    id: "a6",
-    user: "Emily Rodriguez",
-    action: "uploaded",
-    target: "Lease_Agreement_2024.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 8).toISOString(),
-    icon: "upload",
-  },
-  {
-    id: "a7",
-    user: "Sarah Mitchell",
-    action: "invited",
-    target: "alex@lawfirm.com to the team",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    icon: "invite",
-  },
-  {
-    id: "a8",
-    user: "Mike Chen",
-    action: "viewed",
-    target: "IP_Assignment.pdf",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
-    icon: "view",
-  },
-];
+function nameFromEmail(email: string): string {
+  return email
+    .split("@")[0]
+    .replace(/[._-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
-// In-memory store so mutations persist during the session
-let members = [...initialMembers];
-let activity = [...initialActivity];
+function initialsFromEmail(email: string): string {
+  return email.slice(0, 2).toUpperCase();
+}
+
+// Rebuild the current team roster from the user's team HistoryItems.
+// This is the single source of truth — no in-memory mock state.
+async function buildTeamMembers(userId: string): Promise<TeamMember[]> {
+  const teamEvents = await db.historyItem.findMany({
+    where: { userId, action: "team" },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const byEmail = new Map<string, TeamMember>();
+
+  for (const event of teamEvents) {
+    const meta = parseTeamMeta(event.meta);
+    const email = meta.email as string | undefined;
+    if (!email) continue;
+
+    if (meta.type === "invite" || meta.type === "role_change") {
+      const role = (meta.to || meta.role || "Viewer") as TeamMember["role"];
+      const existing = byEmail.get(email.toLowerCase());
+      if (existing) {
+        existing.role = role;
+        existing.lastActive = event.createdAt.toISOString();
+      } else {
+        byEmail.set(email.toLowerCase(), {
+          id: `member-${email.toLowerCase()}`,
+          name: nameFromEmail(email),
+          email,
+          role,
+          status: "Invited",
+          lastActive: event.createdAt.toISOString(),
+          avatar: initialsFromEmail(email),
+        });
+      }
+    }
+
+    if (meta.type === "remove") {
+      byEmail.delete(email.toLowerCase());
+    }
+  }
+
+  return Array.from(byEmail.values());
+}
+
+async function buildTeamActivity(userId: string): Promise<ActivityItem[]> {
+  const teamEvents = await db.historyItem.findMany({
+    where: { userId, action: "team" },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+
+  return teamEvents.map((event) => {
+    const meta = parseTeamMeta(event.meta);
+    let action = "invited";
+    let icon = "invite";
+    let target = "";
+
+    switch (meta.type) {
+      case "role_change":
+        action = "changed role of";
+        icon = "role";
+        target = `${meta.email} from ${meta.from || "—"} to ${meta.to || "—"}`;
+        break;
+      case "remove":
+        action = "removed";
+        icon = "remove";
+        target = `${meta.email} from the team`;
+        break;
+      case "invite":
+      default:
+        action = "invited";
+        icon = "invite";
+        target = `${meta.email} to the team as ${meta.role || "Viewer"}`;
+        break;
+    }
+
+    return {
+      id: event.id,
+      user: meta.actor || "You",
+      action,
+      target,
+      timestamp: event.createdAt.toISOString(),
+      icon,
+    };
+  });
+}
 
 export async function GET() {
   try {
@@ -156,9 +135,17 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const [members, activity] = await Promise.all([
+      buildTeamMembers(user.id),
+      buildTeamActivity(user.id),
+    ]);
+
     const activeMembers = members.filter((m) => m.status === "Active").length;
     const pendingInvites = members.filter((m) => m.status === "Invited").length;
-    const documentsShared = 24;
+    // Real count of documents shared via the shares log, if any
+    const documentsShared = await db.historyItem.count({
+      where: { userId: user.id, action: "share" },
+    });
     const activityThisWeek = activity.filter(
       (a) => Date.now() - new Date(a.timestamp).getTime() < 1000 * 60 * 60 * 24 * 7
     ).length;
@@ -172,7 +159,7 @@ export async function GET() {
         documentsShared,
         activityThisWeek,
       },
-      plan: user.plan || "Free",
+      plan: user.plan || "free",
     });
   } catch (error) {
     console.error("Team GET error:", error);
@@ -200,34 +187,39 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if already a member
-    if (members.some((m) => m.email === email)) {
+    const existing = await buildTeamMembers(user.id);
+    if (existing.some((m) => m.email.toLowerCase() === email.toLowerCase())) {
       return NextResponse.json(
         { error: "This email is already on the team" },
         { status: 400 }
       );
     }
 
+    const event = await db.historyItem.create({
+      data: {
+        userId: user.id,
+        action: "team",
+        title: `Invited ${email} to the team as ${role}`,
+        meta: JSON.stringify({
+          type: "invite",
+          email,
+          role,
+          message: message || "",
+          actor: user.name || user.email,
+          timestamp: new Date().toISOString(),
+        }),
+      },
+    });
+
     const newMember: TeamMember = {
-      id: `m${Date.now()}`,
-      name: email.split("@")[0],
+      id: `member-${email.toLowerCase()}`,
+      name: nameFromEmail(email),
       email,
       role: role as "Admin" | "Editor" | "Viewer",
       status: "Invited",
-      lastActive: new Date().toISOString(),
-      avatar: email.slice(0, 2).toUpperCase(),
+      lastActive: event.createdAt.toISOString(),
+      avatar: initialsFromEmail(email),
     };
-
-    members.push(newMember);
-
-    // Add activity
-    activity.unshift({
-      id: `a${Date.now()}`,
-      user: user.name || user.email,
-      action: "invited",
-      target: `${email} to the team as ${role}`,
-      timestamp: new Date().toISOString(),
-      icon: "invite",
-    });
 
     return NextResponse.json({
       success: true,
@@ -258,31 +250,41 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const memberIndex = members.findIndex((m) => m.id === memberId);
-    if (memberIndex === -1) {
+    // memberId is encoded as `member-${email}`; recover the email
+    const email = memberId.replace(/^member-/, "");
+
+    // Find the member's current role
+    const members = await buildTeamMembers(user.id);
+    const member = members.find((m) => m.id === memberId);
+    if (!member) {
       return NextResponse.json(
         { error: "Member not found" },
         { status: 404 }
       );
     }
 
-    const oldRole = members[memberIndex].role;
-    members[memberIndex] = {
-      ...members[memberIndex],
-      role: role as "Admin" | "Editor" | "Viewer",
-    };
-
-    // Add activity
-    activity.unshift({
-      id: `a${Date.now()}`,
-      user: user.name || user.email,
-      action: "changed role of",
-      target: `${members[memberIndex].email} from ${oldRole} to ${role}`,
-      timestamp: new Date().toISOString(),
-      icon: "role",
+    const oldRole = member.role;
+    const event = await db.historyItem.create({
+      data: {
+        userId: user.id,
+        action: "team",
+        title: `Changed role of ${email} from ${oldRole} to ${role}`,
+        meta: JSON.stringify({
+          type: "role_change",
+          email,
+          from: oldRole,
+          to: role,
+          actor: user.name || user.email,
+          timestamp: new Date().toISOString(),
+        }),
+      },
     });
 
-    return NextResponse.json({ success: true, member: members[memberIndex] });
+    return NextResponse.json({
+      success: true,
+      eventId: event.id,
+      member: { ...member, role: role as TeamMember["role"] },
+    });
   } catch (error) {
     console.error("Team PATCH error:", error);
     return NextResponse.json(
@@ -308,6 +310,9 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
+    const email = memberId.replace(/^member-/, "");
+
+    const members = await buildTeamMembers(user.id);
     const member = members.find((m) => m.id === memberId);
     if (!member) {
       return NextResponse.json(
@@ -316,16 +321,18 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    members = members.filter((m) => m.id !== memberId);
-
-    // Add activity
-    activity.unshift({
-      id: `a${Date.now()}`,
-      user: user.name || user.email,
-      action: "removed",
-      target: `${member.email} from the team`,
-      timestamp: new Date().toISOString(),
-      icon: "remove",
+    await db.historyItem.create({
+      data: {
+        userId: user.id,
+        action: "team",
+        title: `Removed ${email} from the team`,
+        meta: JSON.stringify({
+          type: "remove",
+          email,
+          actor: user.name || user.email,
+          timestamp: new Date().toISOString(),
+        }),
+      },
     });
 
     return NextResponse.json({ success: true });

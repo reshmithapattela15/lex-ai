@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     const year = parseInt(searchParams.get("year") || new Date().getFullYear().toString());
     const month = parseInt(searchParams.get("month") || (new Date().getMonth() + 1).toString());
 
-    // Fetch documents with expiry dates
+    // Fetch documents with expiry dates — these are the only real events
     const documents = await db.document.findMany({
       where: {
         userId: user.id,
@@ -25,7 +25,6 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    // Create expiry events from documents
     const expiryEvents = documents
       .filter((doc) => doc.expiryDate)
       .map((doc) => ({
@@ -39,67 +38,37 @@ export async function GET(req: NextRequest) {
         documentTitle: doc.title,
       }));
 
-    // Mock court dates
-    const courtDates = [
-      {
-        id: "court-1",
-        title: "Hearing - Smith v. Johnson",
-        date: `${year}-${String(month).padStart(2, "0")}-10`,
-        time: "10:00 AM",
-        type: "court" as const,
-        description: "Civil suit hearing at District Court, Room 4B",
-        documentId: null,
-        documentTitle: null,
-      },
-      {
-        id: "court-2",
-        title: "Deposition - ABC Corp",
-        date: `${year}-${String(month).padStart(2, "0")}-22`,
-        time: "2:30 PM",
-        type: "court" as const,
-        description: "Deposition for ABC Corp vs. XYZ Ltd. at High Court",
-        documentId: null,
-        documentTitle: null,
-      },
-    ];
+    // Fetch user-created reminders (stored as HistoryItem with action="reminder")
+    const reminderItems = await db.historyItem.findMany({
+      where: { userId: user.id, action: "reminder" },
+      orderBy: { createdAt: "desc" },
+    });
 
-    // Mock custom reminders
-    const customReminders = [
-      {
-        id: "reminder-1",
-        title: "Review NDA Agreement",
-        date: `${year}-${String(month).padStart(2, "0")}-15`,
-        time: "9:00 AM",
-        type: "custom" as const,
-        description: "Quarterly review of non-disclosure agreements",
-        documentId: null,
-        documentTitle: null,
-      },
-      {
-        id: "reminder-2",
-        title: "File Tax Returns",
-        date: `${year}-${String(month).padStart(2, "0")}-28`,
-        time: null,
-        type: "deadline" as const,
-        description: "Deadline for filing quarterly tax returns",
-        documentId: null,
-        documentTitle: null,
-      },
-      {
-        id: "reminder-3",
-        title: "Client Meeting Prep",
-        date: `${year}-${String(month).padStart(2, "0")}-05`,
-        time: "11:00 AM",
-        type: "custom" as const,
-        description: "Prepare documents for the client meeting",
-        documentId: null,
-        documentTitle: null,
-      },
-    ];
+    const customReminders = reminderItems
+      .map((item) => {
+        let meta: { date?: string; time?: string | null; type?: string; description?: string; documentId?: string | null } = {};
+        try {
+          meta = JSON.parse(item.meta || "{}");
+        } catch {
+          meta = {};
+        }
+        if (!meta.date) return null;
+        return {
+          id: item.id,
+          title: item.title,
+          date: meta.date,
+          time: meta.time ?? null,
+          type: (meta.type as "custom" | "deadline" | "court") || "custom",
+          description: meta.description || "",
+          documentId: meta.documentId || null,
+          documentTitle: null as string | null,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null);
 
-    const allEvents = [...expiryEvents, ...courtDates, ...customReminders];
+    const allEvents = [...expiryEvents, ...customReminders];
 
-    // Also fetch all documents for the reminder dialog selector
+    // Fetch all documents for the reminder dialog selector
     const allDocuments = await db.document.findMany({
       where: { userId: user.id },
       select: { id: true, title: true },
@@ -109,6 +78,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       events: allEvents,
       documents: allDocuments,
+      _filter: { year, month },
     });
   } catch (error) {
     console.error("Calendar API error:", error);
@@ -131,7 +101,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Store as a HistoryItem with action="reminder"
     const reminder = await db.historyItem.create({
       data: {
         userId: user.id,
@@ -171,10 +140,15 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Reminder ID is required" }, { status: 400 });
     }
 
-    // Only delete if it's a reminder-type HistoryItem
-    if (id.startsWith("reminder-")) {
-      // For mock reminders, just return success
-      return NextResponse.json({ success: true });
+    // Delete the user-created reminder HistoryItem.
+    // Expiry events (`expiry-*` ids) are derived from Document.expiryDate and
+    // cannot be deleted here — they disappear when the document is deleted or
+    // its expiry date is cleared.
+    if (id.startsWith("expiry-")) {
+      return NextResponse.json(
+        { error: "Expiry events cannot be deleted directly. Edit the document instead." },
+        { status: 400 }
+      );
     }
 
     await db.historyItem.deleteMany({

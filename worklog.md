@@ -1727,3 +1727,116 @@ LexAI application was stable with 25 dashboard views from Round 6. Dev server ru
 9. Add comparison view: this period vs previous period analytics
 10. Add export/share functionality for analytics reports
 
+
+---
+Task ID: 13
+Agent: Main Agent (Z.ai Code) - Production Cleanup Round
+Task: Remove all demo/mock/sample/dummy/fake/seeded/hardcoded data, replace with proper empty states, fix all TS/ESLint errors, verify production-readiness
+
+## Current Project Status Assessment
+LexAI had 27 dashboard views but many API routes and the overview.tsx view relied on hardcoded mock data displayed as if it were real user data. This round focused on removing ALL mock/demo/sample/placeholder data and replacing it with real database queries + proper empty states, while keeping the existing UI and features intact.
+
+## Work Log
+
+### API Routes Cleaned (mock data removed, real DB queries + empty states added)
+
+1. **`/api/billing/route.ts`** — Removed `MOCK_PAYMENT_METHOD` (Visa 4242), `MOCK_BILLING_ADDRESS`, and `buildMockInvoices()` (7 fake historical invoices). Now returns `paymentMethod: null` and `invoices: []` for new users. Real invoices are derived from the user's billing HistoryItems (action="billing"). Added `documentsShared` real count from shares log.
+
+2. **`/api/shares/route.ts`** — Removed `initialSharedDocuments` (5 fake shared docs with Sarah Mitchell, John Carter, etc.) and `initialActivities` (8 fake activity entries). Replaced with real HistoryItem-based share log (action="share"). The API rebuilds the current shared-document list by replaying share events (invite, public_link, revoke_user, revoke_all, permission). Activities are derived from the same event log.
+
+3. **`/api/team/route.ts`** — Removed `initialMembers` (6 fake team members: Sarah Mitchell, John Carter, Emily Rodriguez, Mike Chen, Alex Thompson, Diana Patel) and `initialActivity` (8 fake activity entries). Replaced with real HistoryItem-based team log (action="team"). The API rebuilds the current team roster by replaying invite/role_change/remove events. `documentsShared` now uses a real count from the shares log.
+
+4. **`/api/calendar/route.ts`** — Removed mock court dates (Hearing - Smith v. Johnson, Deposition - ABC Corp) and mock custom reminders (Review NDA Agreement, File Tax Returns, Client Meeting Prep). Now only returns real document expiry events + user-created reminders (HistoryItem action="reminder"). DELETE endpoint properly rejects deleting derived expiry events.
+
+5. **`/api/help/route.ts`** — Removed 4 mock articles, 15 mock FAQs, and 5 mock system status entries. Articles and FAQs now return empty arrays (proper empty state in UI). System status uses REAL liveness probes: database check via `db.user.count()`, AI engine check via `getZAI()` SDK resolution, and derived checks for Document Processing, Search Service, API Gateway, and Storage.
+
+6. **`/api/versions/route.ts`** — Removed `generateMockVersions()` (fabricated 3-5 fake versions per document with placeholder content like "# Title\n\nThis is the initial draft..."). Replaced with real version history derived from: (1) document.createdAt as the "Created" event, (2) related HistoryItems (risk_report, translate, compliance_check, summarize, review, comparison) as intermediate versions, (3) document.updatedAt as the final "Modified" version if newer than the last history entry. Diffs are computed by comparing actual document content between versions.
+
+7. **`/api/risks/route.ts`** — Removed `"Sample legal document"` fallback string. Now returns a proper 400 error when a document has no text content: "This document has no text content to analyze. Please upload a text-based file."
+
+8. **`/api/documents/analyze/route.ts`** — Removed `"Sample legal document content"` fallback. Same 400 error pattern as risks route.
+
+9. **`/api/documents/upload/route.ts`** — Removed the fabricated placeholder content injected when text extraction failed (`"This is a ${ext} document titled..."`). Now stores an empty string, so downstream AI features surface a proper "no content" error instead of analyzing invented clauses.
+
+### Frontend Views Cleaned (hardcoded data replaced with real fetches + empty states)
+
+10. **`src/components/dashboard/views/overview.tsx`** — COMPLETE REWRITE. Removed ALL hardcoded data:
+    - `stats` array (hardcoded: 24 documents, 18 contracts, 47 risks, 156 chats, 32h time saved)
+    - `fallbackExpiringContracts` (4 fake contracts: ABC Corp, XYZ Ltd, J. Smith, Office Space)
+    - `activityData` (7 fake daily activity entries)
+    - `riskDistribution` (fake: 28 Low, 12 Medium, 5 High, 2 Critical)
+    - `documentTypeData` (fake: 8 NDA, 5 Employment, 4 Service, 3 Lease, 2 Partnership)
+    - `recentActivity` (5 fake activity items with hardcoded times)
+    - `recentUploads` (4 fake uploads: NDA_Agreement.pdf, Service_Agreement.docx, etc.)
+    - `legalTip` (hardcoded tip about force majeure)
+    - `liveActivityFeed` (6 fake live feed messages)
+    - `smartInsights` (6 hardcoded insights with fake data like "NDA expires in 12 days")
+    - Productivity Score (hardcoded 78/100)
+    - Mini Stats (hardcoded: 4.2m, 87%, 98.4%, 14, 6, 1.2 GB)
+    - AISummaryCard (hardcoded summary text about "3 contracts expiring")
+    
+    Now fetches real data from `/api/analytics` and `/api/documents/list`, derives all stats/charts/insights from real DB data, and shows proper empty states (with icons + actionable CTAs) when no data exists. Added `EmptyStateCard` reusable component used for: Activity Chart, Risk Distribution, Document Types, Contract Expiry, Recent Activity, Recent Uploads, Productivity Score.
+
+11. **`src/components/dashboard/views/billing.tsx`** — Updated to handle `paymentMethod: null`. Added proper empty state: "No payment method on file" with icon and description. Updated invoices table to show "No invoices yet" empty state when array is empty. Removed the footer note "All invoice and payment method data shown is mock for demonstration." Updated `BillingData.paymentMethod` type to `| null`.
+
+12. **`src/components/dashboard/views/help.tsx`** — Removed `FEATURED_ARTICLES` (4 hardcoded articles), `DEFAULT_FAQS` (15 hardcoded FAQs), `DEFAULT_SYSTEM_STATUS` (5 fake operational entries), and `QUICK_STATS` (hardcoded "120+", "45", "85", "<2h"). Now uses real data from `/api/help` API. Added empty states for: Featured Articles ("No articles available yet"), FAQs ("No FAQs available yet"), System Status (loading state + real service checks). Quick Stats now show real counts derived from articles/faqs/systemStatus arrays.
+
+13. **`src/components/dashboard/views/team.tsx`** — Added empty state for team members table: "No team members yet" with icon and description when `members.length === 0`. Uses `Users` icon with colSpan=6 for proper layout.
+
+14. **`src/components/dashboard/views/onboarding.tsx`** — Removed `SAMPLE_DOCS` array (3 fake sample documents: NDA, Employment Contract, Service Agreement) and the entire "Or add example documents" UI section. Removed `SampleDoc` interface, `sampleDocuments` field from `OnboardingData`, `toggleSampleDoc` function, and `Plus` icon component (unused after removal). The DocumentsStep now only offers real file upload (which tracks actual user-selected files) with a proper "No files selected yet" empty state.
+
+### TypeScript Errors Fixed (pre-existing)
+
+15. **`src/app/api/risks/route.ts`** — Fixed `created.push(risk)` "never[]" type error by explicitly typing the `created` array.
+
+16. **`src/app/api/documents/analyze/route.ts`** — Fixed `created.push(clause)` and `created.push(event)` "never[]" type errors by explicitly typing both `created` arrays.
+
+17. **`src/app/api/cases/route.ts`** — Fixed `saved.push(caseRecord)` "never[]" type error by explicitly typing the `saved` array.
+
+18. **`src/components/dashboard/views/chat.tsx`** — Fixed `setFeedbackMap` type error by changing `Record<string, "up" | "down">` to `Record<string, "up" | "down" | undefined>` (the code sets values to `undefined` when toggling off feedback).
+
+19. **`src/app/api/versions/route.ts`** — Fixed TimelineEvent select error (model has no `createdAt` field). Changed to `orderBy: { order: "asc" }` without selecting non-existent `createdAt`.
+
+20. **`src/app/api/help/route.ts`** — Fixed "condition will always return true" TS2774 error on `zai?.chat?.completions?.create` check by using `typeof ... === "function"` instead.
+
+21. **`src/components/dashboard/views/overview.tsx`** — Fixed `"documents"` not assignable to `DashboardView` by changing the insight's `view` to `"calendar"` (the calendar view shows contract expiry deadlines). Added missing `status` field to `DocumentListItem` interface (used in Productivity Score's "Pending" count).
+
+### Verification Results
+
+- ✅ ESLint passes with 0 errors, 0 warnings
+- ✅ TypeScript (`tsc --noEmit`) passes with 0 errors in `src/`
+- ✅ Home page renders correctly (verified via agent-browser snapshot — full landing page with hero, stats, features)
+- ✅ Login view renders correctly (verified via agent-browser snapshot — form fields, Google button, feature cards)
+- ✅ Auth flow works: signup returns 200 with user object, login sets session cookie, /api/auth/me returns user
+- ✅ `/api/billing` (authed): returns `currentPlan: free`, `paymentMethod: null`, `invoices: []`, real usage counts (0 for new user) — NO MOCK DATA
+- ✅ `/api/analytics` (authed): returns `totals: {documents: 0, chats: 0, ...}`, `topDocuments: []`, `streak: {current: 0, ...}` — NO MOCK DATA
+- ✅ `/api/team` (authed): returns `members: []`, `activity: []`, real stats — NO MOCK DATA
+- ✅ `/api/shares` (authed): returns `documents: []`, `activities: []`, real stats — NO MOCK DATA
+- ✅ `/api/help` (authed): returns `articles: []`, `faqs: []`, real systemStatus (6 services probed) — NO MOCK DATA
+- ✅ `/api/versions` (authed): returns `stats: {totalDocuments: 0, totalVersions: 0, ...}` — NO MOCK DATA
+- ✅ `/api/calendar` (authed): returns `events: []`, `documents: []` — NO MOCK DATA
+- ✅ `/api/documents/list` (authed): returns `documents: []` — NO MOCK DATA
+- ✅ All API routes properly enforce auth (return 401 when unauthenticated)
+- ✅ Brown color theme maintained throughout all changes
+- ✅ Existing UI and features preserved — only placeholder content removed
+
+## Stage Summary
+- **Mock data removed**: 9 API routes + 5 frontend views fully cleaned of hardcoded/demo/sample data
+- **Empty states added**: Proper empty states with icons, descriptions, and action CTAs across overview, billing, help, team views
+- **TypeScript errors fixed**: 6 pre-existing "never[]" and type mismatch errors resolved
+- **Real data integration**: Overview dashboard now fetches real analytics + documents data; billing/team/shares/help/versions/calendar APIs all use real DB queries
+- **Verification**: ESLint clean, tsc clean, all 9 API endpoints verified via curl with authenticated session, landing + auth views verified via agent-browser
+
+## Unresolved Issues / Risks
+- Dev server OOM-killed when Chrome (agent-browser) runs alongside Next.js Turbopack in 4GB RAM sandbox — limited browser-based QA to landing + auth views; API endpoints verified via curl with authenticated session
+- Landing page hero illustration still contains a marketing demo mockup (NDA_Agreement.pdf analysis preview) — this is a product visual, not user data, and is intentionally part of the landing page design
+- Onboarding file upload tracks file names in local state but doesn't persist them to the DB during onboarding (files would need to be uploaded via the Upload view post-onboarding)
+- Help Center knowledge base is intentionally empty — a curated article/FAQ collection would need to be added in the future via a CMS or seed script
+
+## Priority Recommendations for Next Phase
+1. Add a curated knowledge base (articles + FAQs) via a seed script or admin CMS
+2. Integrate a real payment provider (Stripe) to replace the null payment method placeholder
+3. Add document versioning persistence (store actual content snapshots on each edit, not just derived versions from history)
+4. Implement real team member invitations via email (currently creates a HistoryItem but doesn't send email)
+5. Add WebSocket support for real-time share/team activity notifications
+6. Consider adding swap space or increasing sandbox RAM to enable full agent-browser QA testing

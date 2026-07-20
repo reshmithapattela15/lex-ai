@@ -25,7 +25,19 @@ export async function POST(req: NextRequest) {
     const caseList = Array.isArray(cases) ? cases : [];
 
     // Save cases to database
-    const saved = [];
+    const saved: Array<{
+      id: string;
+      createdAt: Date;
+      userId: string | null;
+      title: string;
+      court: string;
+      summary: string;
+      judgement: string;
+      citation: string;
+      category: string;
+      date: string | null;
+      relatedCases: string;
+    }> = [];
     for (const c of caseList) {
       const caseRecord = await db.caseLaw.create({
         data: {

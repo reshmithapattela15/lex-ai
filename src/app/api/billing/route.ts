@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 
-// ---------- Mock data (clearly marked) ----------
-// Note: In production, these would come from a real billing provider (e.g. Stripe).
+// ---------- Plan configuration (real product catalog) ----------
 
 const PLAN_LIMITS: Record<
   string,
@@ -67,77 +66,75 @@ const AVAILABLE_PLANS = [
   },
 ];
 
-// Mock invoices (clearly mock - in production these come from Stripe)
-function buildMockInvoices(plan: string): Array<{
-  id: string;
-  date: string;
-  description: string;
-  amount: number;
-  status: "paid" | "pending" | "failed";
-  invoiceNumber: string;
-}> {
-  if (plan === "free") {
-    // Free plan has no real invoices, but show a couple of mock $0.00 ones for demo
-    const today = new Date();
-    return [
-      {
-        id: "inv-0",
-        date: new Date(today.getFullYear(), today.getMonth(), 1).toISOString(),
-        description: "LexAI Free Plan — No charge",
-        amount: 0,
+// Build a real invoice history from the user's billing HistoryItems.
+// Returns an empty array when the user has never changed plans or paid.
+async function buildInvoiceHistory(
+  userId: string,
+  plan: string
+): Promise<
+  Array<{
+    id: string;
+    date: string;
+    description: string;
+    amount: number;
+    status: "paid" | "pending" | "failed";
+    invoiceNumber: string;
+  }>
+> {
+  const billingEvents = await db.historyItem.findMany({
+    where: { userId, action: "billing" },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const invoices: Array<{
+    id: string;
+    date: string;
+    description: string;
+    amount: number;
+    status: "paid" | "pending" | "failed";
+    invoiceNumber: string;
+  }> = [];
+
+  billingEvents.forEach((event, idx) => {
+    let meta: { type?: string; from?: string; to?: string } = {};
+    try {
+      meta = JSON.parse(event.meta || "{}");
+    } catch {
+      meta = {};
+    }
+
+    // Only generate an invoice for plan changes that resulted in a paid plan
+    if (meta.type === "change_plan" && meta.to && meta.to !== "free") {
+      const amount = meta.to === "pro" ? 29 : 99;
+      const planName = meta.to.charAt(0).toUpperCase() + meta.to.slice(1);
+      invoices.push({
+        id: event.id,
+        date: event.createdAt.toISOString(),
+        description: `LexAI ${planName} Plan — Monthly Subscription`,
+        amount,
         status: "paid",
-        invoiceNumber: "INV-0001",
-      },
-      {
-        id: "inv-1",
-        date: new Date(today.getFullYear(), today.getMonth() - 1, 1).toISOString(),
-        description: "LexAI Free Plan — No charge",
-        amount: 0,
-        status: "paid",
-        invoiceNumber: "INV-0000",
-      },
-    ];
+        invoiceNumber: `INV-${String(1000 + idx).padStart(4, "0")}`,
+      });
+    }
+  });
+
+  // If user is currently on a paid plan but has no billing history yet,
+  // show a single "pending" invoice for the current period.
+  if (invoices.length === 0 && plan !== "free") {
+    const amount = plan === "pro" ? 29 : 99;
+    const planName = plan.charAt(0).toUpperCase() + plan.slice(1);
+    invoices.push({
+      id: "current-period",
+      date: new Date().toISOString(),
+      description: `LexAI ${planName} Plan — Current Period`,
+      amount,
+      status: "pending",
+      invoiceNumber: `INV-${String(1000).padStart(4, "0")}`,
+    });
   }
 
-  const amount = plan === "pro" ? 29 : 99;
-  const planName = plan.charAt(0).toUpperCase() + plan.slice(1);
-  const today = new Date();
-
-  // Build 7 historical invoices spanning the past 7 months
-  return Array.from({ length: 7 }).map((_, i) => {
-    const date = new Date(today.getFullYear(), today.getMonth() - i, 1);
-    const status: "paid" | "pending" | "failed" =
-      i === 0 ? (Math.random() > 0.7 ? "pending" : "paid") : "paid";
-    return {
-      id: `inv-${i}`,
-      date: date.toISOString(),
-      description: `LexAI ${planName} Plan — Monthly Subscription`,
-      amount,
-      status,
-      invoiceNumber: `INV-${String(1000 + (6 - i)).padStart(4, "0")}`,
-    };
-  });
+  return invoices;
 }
-
-// Mock payment method (clearly mock)
-const MOCK_PAYMENT_METHOD = {
-  brand: "Visa",
-  last4: "4242",
-  expMonth: 12,
-  expYear: 2027,
-  name: "Card ending in 4242",
-};
-
-// Mock billing address (clearly mock - in production this would come from billing provider)
-const MOCK_BILLING_ADDRESS = {
-  name: "",
-  company: "",
-  line1: "",
-  city: "",
-  state: "",
-  zip: "",
-  country: "United States",
-};
 
 export async function GET() {
   try {
@@ -149,7 +146,7 @@ export async function GET() {
     const plan = user.plan || "free";
     const limits = PLAN_LIMITS[plan] ?? PLAN_LIMITS.free;
 
-    // Query real usage counts from the database to make the usage stats feel real
+    // Query real usage counts from the database
     const [documentsCount, chatsCount, messagesCount, riskCount, storageAgg] =
       await Promise.all([
         db.document.count({ where: { userId: user.id } }),
@@ -174,6 +171,9 @@ export async function GET() {
     const now = new Date();
     const renewalDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
 
+    // Real invoices derived from billing history items
+    const invoices = await buildInvoiceHistory(user.id, plan);
+
     return NextResponse.json({
       currentPlan: plan,
       renewalDate: renewalDate.toISOString(),
@@ -183,13 +183,18 @@ export async function GET() {
         riskScans: { used: riskCount, limit: limits.riskScans },
         storage: { used: storageUsedMb, limit: limits.storage },
       },
-      paymentMethod: MOCK_PAYMENT_METHOD,
-      invoices: buildMockInvoices(plan),
+      // No payment method on file until the user adds one
+      paymentMethod: null,
+      invoices,
       availablePlans: AVAILABLE_PLANS,
       billingAddress: {
-        ...MOCK_BILLING_ADDRESS,
         name: user.name || "",
         company: user.company || "",
+        line1: "",
+        city: "",
+        state: "",
+        zip: "",
+        country: "",
       },
       _meta: {
         documentsCount,
@@ -235,6 +240,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const previousPlan = user.plan || "free";
       await db.user.update({
         where: { id: user.id },
         data: { plan },
@@ -247,7 +253,7 @@ export async function POST(req: NextRequest) {
           title: `Changed plan to ${plan}`,
           meta: JSON.stringify({
             type: "change_plan",
-            from: user.plan,
+            from: previousPlan,
             to: plan,
             timestamp: new Date().toISOString(),
           }),
@@ -281,6 +287,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "cancel_subscription") {
+      const previousPlan = user.plan || "free";
       await db.user.update({
         where: { id: user.id },
         data: { plan: "free" },
@@ -293,7 +300,7 @@ export async function POST(req: NextRequest) {
           title: "Subscription cancelled — downgraded to Free",
           meta: JSON.stringify({
             type: "cancel_subscription",
-            from: user.plan,
+            from: previousPlan,
             to: "free",
             timestamp: new Date().toISOString(),
           }),

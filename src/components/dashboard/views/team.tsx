@@ -493,26 +493,42 @@ export function TeamView() {
             </TableHeader>
             <TableBody>
               <AnimatePresence>
-                {members.map((member, i) => (
+                {members.length === 0 ? (
                   <motion.tr
-                    key={member.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.05, duration: 0.3 }}
-                    className="group card-hover"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
                   >
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="gradient-bg text-white text-xs font-semibold">
-                            {member.avatar}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="font-medium text-sm">
-                          {member.name}
-                        </span>
-                      </div>
+                    <TableCell colSpan={6} className="text-center py-12">
+                      <Users className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+                      <p className="text-sm font-medium">No team members yet</p>
+                      <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                        Invite colleagues to collaborate on documents, share
+                        insights, and manage contracts together.
+                      </p>
                     </TableCell>
+                  </motion.tr>
+                ) : (
+                  members.map((member, i) => (
+                    <motion.tr
+                      key={member.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.05, duration: 0.3 }}
+                      className="group card-hover"
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback className="gradient-bg text-white text-xs font-semibold">
+                              {member.avatar}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="font-medium text-sm">
+                            {member.name}
+                          </span>
+                        </div>
+                      </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       <span className="text-sm text-muted-foreground">
                         {member.email}
@@ -592,7 +608,8 @@ export function TeamView() {
                       </DropdownMenu>
                     </TableCell>
                   </motion.tr>
-                ))}
+                  ))
+                )}
               </AnimatePresence>
             </TableBody>
           </Table>

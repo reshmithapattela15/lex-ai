@@ -50,8 +50,11 @@ export async function POST(req: NextRequest) {
         .slice(0, 10000); // Limit content length
 
       if (content.length < 50) {
-        // Provide sample content for demo
-        content = `This is a ${ext?.toUpperCase()} document titled "${fileName}". The document appears to be a legal agreement between two parties. It contains standard clauses including definitions, obligations, payment terms, confidentiality, termination, liability, and dispute resolution provisions. The agreement is governed by applicable law and includes provisions for amendments and waivers.`;
+        // We could not extract meaningful text from this binary file. Store an
+        // empty content string rather than fabricated placeholder text so that
+        // downstream AI features can surface a proper "no content" error
+        // instead of analysing invented clauses.
+        content = "";
       }
     }
 

@@ -85,7 +85,7 @@ interface BillingData {
     expMonth: number;
     expYear: number;
     name: string;
-  };
+  } | null;
   invoices: Invoice[];
   availablePlans: PlanInfo[];
   billingAddress: {
@@ -591,36 +591,47 @@ export function BillingView() {
               <CardDescription>Default card used for subscription</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-4 p-4 rounded-xl bg-muted/50 border border-border/50">
-                <div className="flex h-12 w-16 items-center justify-center rounded-lg gradient-bg text-white shadow-md">
-                  <CreditCard className="h-6 w-6" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold uppercase">
-                      {data.paymentMethod.brand}
-                    </span>
-                    <Badge variant="secondary" className="text-[10px]">
-                      Primary
-                    </Badge>
+              {data.paymentMethod ? (
+                <div className="flex items-center gap-4 p-4 rounded-xl bg-muted/50 border border-border/50">
+                  <div className="flex h-12 w-16 items-center justify-center rounded-lg gradient-bg text-white shadow-md">
+                    <CreditCard className="h-6 w-6" />
                   </div>
-                  <p className="text-sm text-muted-foreground mt-0.5 font-mono">
-                    •••• {data.paymentMethod.last4}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Expires {String(data.paymentMethod.expMonth).padStart(2, "0")}/
-                    {data.paymentMethod.expYear}
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold uppercase">
+                        {data.paymentMethod.brand}
+                      </span>
+                      <Badge variant="secondary" className="text-[10px]">
+                        Primary
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-0.5 font-mono">
+                      •••• {data.paymentMethod.last4}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Expires {String(data.paymentMethod.expMonth).padStart(2, "0")}/
+                      {data.paymentMethod.expYear}
+                    </p>
+                  </div>
+                  <Lock className="h-4 w-4 text-emerald-500" />
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center p-6 rounded-xl bg-muted/30 border border-dashed border-border/60">
+                  <CreditCard className="h-8 w-8 text-muted-foreground/60 mb-2" />
+                  <p className="text-sm font-medium">No payment method on file</p>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+                    Add a card to upgrade to a paid plan. We&apos;ll only charge
+                    you when you change plans.
                   </p>
                 </div>
-                <Lock className="h-4 w-4 text-emerald-500" />
-              </div>
+              )}
               <Button
                 variant="outline"
                 className="w-full card-hover"
                 onClick={handleUpdatePayment}
               >
                 <CreditCard className="h-4 w-4 mr-2" />
-                Update Payment Method
+                {data.paymentMethod ? "Update Payment Method" : "Add Payment Method"}
               </Button>
             </CardContent>
           </Card>
@@ -755,57 +766,68 @@ export function BillingView() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="max-h-96 overflow-y-auto scrollbar-thin">
-              <Table>
-                <TableHeader className="sticky top-0 bg-card z-10">
-                  <TableRow>
-                    <TableHead className="pl-6">Date</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Invoice #</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="text-right pr-6">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.invoices.map((invoice) => (
-                    <TableRow key={invoice.id}>
-                      <TableCell className="pl-6 text-sm text-muted-foreground">
-                        {new Date(invoice.date).toLocaleDateString(undefined, {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </TableCell>
-                      <TableCell className="text-sm font-medium">
-                        {invoice.description}
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground font-mono">
-                        {invoice.invoiceNumber}
-                      </TableCell>
-                      <TableCell className="text-sm font-semibold text-right">
-                        ${invoice.amount.toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <StatusBadge status={invoice.status} />
-                      </TableCell>
-                      <TableCell className="text-right pr-6">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="card-hover h-8"
-                          onClick={() => handleDownloadInvoice(invoice)}
-                          disabled={invoice.status !== "paid"}
-                        >
-                          <Download className="h-3.5 w-3.5 mr-1" />
-                          <span className="hidden sm:inline">Download</span>
-                        </Button>
-                      </TableCell>
+            {data.invoices.length === 0 ? (
+              <div className="flex flex-col items-center justify-center text-center py-12 px-6">
+                <Receipt className="h-10 w-10 text-muted-foreground/40 mb-3" />
+                <p className="text-sm font-medium">No invoices yet</p>
+                <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                  Invoices appear here once you upgrade to a paid plan or change
+                  your subscription.
+                </p>
+              </div>
+            ) : (
+              <div className="max-h-96 overflow-y-auto scrollbar-thin">
+                <Table>
+                  <TableHeader className="sticky top-0 bg-card z-10">
+                    <TableRow>
+                      <TableHead className="pl-6">Date</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Invoice #</TableHead>
+                      <TableHead className="text-right">Amount</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
+                      <TableHead className="text-right pr-6">Action</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {data.invoices.map((invoice) => (
+                      <TableRow key={invoice.id}>
+                        <TableCell className="pl-6 text-sm text-muted-foreground">
+                          {new Date(invoice.date).toLocaleDateString(undefined, {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </TableCell>
+                        <TableCell className="text-sm font-medium">
+                          {invoice.description}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground font-mono">
+                          {invoice.invoiceNumber}
+                        </TableCell>
+                        <TableCell className="text-sm font-semibold text-right">
+                          ${invoice.amount.toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <StatusBadge status={invoice.status} />
+                        </TableCell>
+                        <TableCell className="text-right pr-6">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="card-hover h-8"
+                            onClick={() => handleDownloadInvoice(invoice)}
+                            disabled={invoice.status !== "paid"}
+                          >
+                            <Download className="h-3.5 w-3.5 mr-1" />
+                            <span className="hidden sm:inline">Download</span>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </CardContent>
         </Card>
       </motion.div>
@@ -814,7 +836,6 @@ export function BillingView() {
       <p className="text-xs text-muted-foreground text-center pt-2">
         <Lock className="h-3 w-3 inline-block mr-1" />
         Payments are securely processed. We never store your full card details.
-        All invoice and payment method data shown is mock for demonstration.
       </p>
     </div>
   );

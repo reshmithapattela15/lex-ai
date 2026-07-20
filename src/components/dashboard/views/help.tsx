@@ -6,7 +6,6 @@ import {
   HelpCircle,
   Search,
   BookOpen,
-  Video,
   MessageCircle,
   Clock,
   ArrowRight,
@@ -82,145 +81,16 @@ interface ContactForm {
   message: string;
 }
 
-// ---------- Constants ----------
-const FEATURED_ARTICLES: Article[] = [
-  {
-    id: "art-1",
-    title: "Getting Started with LexAI",
-    description:
-      "A step-by-step guide to setting up your account, uploading your first document, and navigating the dashboard with ease.",
-    readTime: "5 min",
-    category: "Getting Started",
-    icon: BookOpen,
-  },
-  {
-    id: "art-2",
-    title: "Understanding Risk Scores",
-    description:
-      "Learn how LexAI's AI-powered risk detection analyzes clauses and assigns risk scores to help you identify potential issues.",
-    readTime: "7 min",
-    category: "AI Features",
-    icon: ShieldAlert,
-  },
-  {
-    id: "art-3",
-    title: "Contract Review Best Practices",
-    description:
-      "Tips and strategies for conducting thorough contract reviews using LexAI's intelligent analysis and comparison tools.",
-    readTime: "6 min",
-    category: "Best Practices",
-    icon: FileText,
-  },
-  {
-    id: "art-4",
-    title: "AI Chat Tips & Tricks",
-    description:
-      "Get the most from LexAI's AI chat with prompt engineering tips, context setting, and advanced conversation techniques.",
-    readTime: "4 min",
-    category: "AI Features",
-    icon: Sparkles,
-  },
-];
-
-const DEFAULT_FAQS: FAQ[] = [
-  {
-    id: "faq-1",
-    question: "How do I upload a document?",
-    answer:
-      "Navigate to the Upload Documents section from the sidebar, then drag and drop your files or click the upload area to browse. Supported formats include PDF, DOCX, TXT, and RTF. Your document will be processed and analyzed automatically once uploaded.",
-  },
-  {
-    id: "faq-2",
-    question: "What file formats are supported?",
-    answer:
-      "LexAI supports PDF, DOCX, DOC, TXT, RTF, and ODT file formats. For best results, we recommend using PDF or DOCX files which preserve formatting and structure. Image-based PDFs are processed using OCR technology.",
-  },
-  {
-    id: "faq-3",
-    question: "How does AI risk detection work?",
-    answer:
-      "Our AI analyzes each clause in your document against a trained model of legal risk patterns. It evaluates factors like ambiguous language, unfavorable terms, missing protections, and regulatory compliance. Each risk is categorized and assigned a severity score from low to critical.",
-  },
-  {
-    id: "faq-4",
-    question: "Can I compare two contracts?",
-    answer:
-      "Yes! Use the Compare Contracts tool from the sidebar. Select two documents from your library, and LexAI will generate a side-by-side comparison highlighting differences in clauses, terms, obligations, and risk levels. You can export the comparison as a detailed report.",
-  },
-  {
-    id: "faq-5",
-    question: "How accurate is the legal dictionary?",
-    answer:
-      "Our legal dictionary contains over 25,000 terms curated by legal professionals and updated regularly. It covers terms from multiple jurisdictions and includes contextual usage examples. Accuracy is maintained through regular reviews by our legal advisory board.",
-  },
-  {
-    id: "faq-6",
-    question: "Is my data secure and encrypted?",
-    answer:
-      "Absolutely. All documents are encrypted at rest using AES-256 and in transit using TLS 1.3. We are SOC 2 Type II compliant and follow strict data handling procedures. Your documents are never shared with third parties, and you can delete them at any time.",
-  },
-  {
-    id: "faq-7",
-    question: "Can I translate documents to other languages?",
-    answer:
-      "Yes, LexAI supports translation of legal documents to over 15 languages including Spanish, French, German, Hindi, and Mandarin. The Translation tool preserves legal terminology and formatting. Pro and Enterprise plans include unlimited translations.",
-  },
-  {
-    id: "faq-8",
-    question: "How do I generate a legal notice?",
-    answer:
-      "Go to the Legal Notices section from the sidebar, select the type of notice you need (e.g., cease and desist, breach of contract, demand letter), fill in the required details, and LexAI will draft a professional notice. You can customize and export it as PDF.",
-  },
-  {
-    id: "faq-9",
-    question: "What's included in the Pro plan?",
-    answer:
-      "The Pro plan includes 100 documents per month, 1,000 AI chat messages, 100 risk scans, 2 GB storage, advanced AI risk detection, case law search, priority email support, and document translation. It's designed for legal professionals and small firms.",
-  },
-  {
-    id: "faq-10",
-    question: "How do I cancel my subscription?",
-    answer:
-      "Go to Billing in your account settings and click 'Cancel Subscription'. Your access continues until the end of the current billing period. You can reactivate anytime. Your documents and data are retained for 30 days after cancellation for easy reinstatement.",
-  },
-  {
-    id: "faq-11",
-    question: "Can I share documents with my team?",
-    answer:
-      "Yes, the Document Sharing feature allows you to share documents with team members. Pro and Enterprise plans support team workspaces with role-based permissions. You can set view-only or edit access and track who has viewed or modified shared documents.",
-  },
-  {
-    id: "faq-12",
-    question: "How do I search case law?",
-    answer:
-      "Use the Case Law Search tool from the sidebar. Enter keywords, case names, or legal concepts, and LexAI will search across multiple jurisdictions. You can filter by court, date range, and relevance. Results include case summaries and key holdings.",
-  },
-  {
-    id: "faq-13",
-    question: "What jurisdictions are supported?",
-    answer:
-      "LexAI currently supports United States (federal and all 50 states), United Kingdom, India, Canada, and Australia. We're continuously expanding our jurisdiction coverage. Enterprise plans can request support for additional jurisdictions.",
-  },
-  {
-    id: "faq-14",
-    question: "How do I customize a template?",
-    answer:
-      "Browse the Templates section and select a template that matches your needs. Click 'Customize' to open the editor where you can modify clauses, terms, and formatting. Save your customized version for future use or share it with your team.",
-  },
-  {
-    id: "faq-15",
-    question: "Can I export documents as PDF?",
-    answer:
-      "Yes, all documents, reports, and generated notices can be exported as PDF. You can also export to DOCX format. The export preserves formatting, headers, and any annotations. Batch export is available for Pro and Enterprise plans.",
-  },
-];
-
-const QUICK_STATS = [
-  { label: "Knowledge Articles", value: "120+", icon: BookOpen, gradient: "gradient-warm" },
-  { label: "Video Tutorials", value: "45", icon: Video, gradient: "gradient-cool" },
-  { label: "FAQs", value: "85", icon: MessageCircle, gradient: "gradient-sunset" },
-  { label: "Avg Response Time", value: "<2h", icon: Clock, gradient: "gradient-bg" },
-];
+// Pick an icon for an article based on its category. The API does not return
+// icons, so we derive one deterministically for nicer rendering.
+function iconForCategory(category: string): Article["icon"] {
+  const c = (category || "").toLowerCase();
+  if (c.includes("risk")) return ShieldAlert;
+  if (c.includes("ai")) return Sparkles;
+  if (c.includes("practice") || c.includes("best")) return FileText;
+  if (c.includes("start") || c.includes("getting")) return BookOpen;
+  return BookOpen;
+}
 
 const KEYBOARD_SHORTCUTS = [
   { keys: ["⌘", "K"], description: "Open command palette" },
@@ -228,21 +98,15 @@ const KEYBOARD_SHORTCUTS = [
   { keys: ["⌘", "U"], description: "Upload file" },
 ];
 
-const DEFAULT_SYSTEM_STATUS: ServiceStatus[] = [
-  { name: "AI Engine", status: "operational" },
-  { name: "Document Processing", status: "operational" },
-  { name: "Search Service", status: "operational" },
-  { name: "API Gateway", status: "operational" },
-  { name: "Storage", status: "operational" },
-];
+const DEFAULT_SYSTEM_STATUS: ServiceStatus[] = [];
 
 // ---------- Component ----------
 export function HelpView() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [faqs, setFaqs] = useState<FAQ[]>(DEFAULT_FAQS);
-  const [articles] = useState<Article[]>(FEATURED_ARTICLES);
-  const [systemStatus] = useState<ServiceStatus[]>(DEFAULT_SYSTEM_STATUS);
+  const [faqs, setFaqs] = useState<FAQ[]>([]);
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [systemStatus, setSystemStatus] = useState<ServiceStatus[]>(DEFAULT_SYSTEM_STATUS);
   const [sending, setSending] = useState(false);
   const [contactForm, setContactForm] = useState<ContactForm>({
     name: "",
@@ -260,13 +124,14 @@ export function HelpView() {
       const res = await fetch("/api/help");
       if (res.ok) {
         const data: HelpData = await res.json();
-        if (data.faqs?.length) setFaqs(data.faqs);
-        if (data.articles?.length) {
-          // Articles from API would replace, but we use default for now
-        }
-        if (data.systemStatus?.length) {
-          // System status from API would replace, but we use default for now
-        }
+        setFaqs(data.faqs ?? []);
+        setArticles(
+          (data.articles ?? []).map((a) => ({
+            ...a,
+            icon: iconForCategory(a.category),
+          }))
+        );
+        setSystemStatus(data.systemStatus ?? []);
       }
       // Also try to prefill user info
       const meRes = await fetch("/api/auth/me");
@@ -281,7 +146,7 @@ export function HelpView() {
         }
       }
     } catch {
-      // Use defaults
+      // Leave state empty — the UI shows proper empty states
     } finally {
       setLoading(false);
     }
@@ -358,9 +223,14 @@ export function HelpView() {
         />
       </motion.div>
 
-      {/* Quick Stats */}
+      {/* Quick Stats (derived from real data) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {QUICK_STATS.map((stat, i) => (
+        {[
+          { label: "Knowledge Articles", value: String(articles.length), icon: BookOpen, gradient: "gradient-warm" },
+          { label: "FAQs", value: String(faqs.length), icon: MessageCircle, gradient: "gradient-sunset" },
+          { label: "Services Online", value: `${systemStatus.filter((s) => s.status === "operational").length}/${systemStatus.length || 0}`, icon: Activity, gradient: "gradient-cool" },
+          { label: "Support", value: "24/7", icon: Clock, gradient: "gradient-bg" },
+        ].map((stat, i) => (
           <motion.div
             key={stat.label}
             initial={{ opacity: 0, scale: 0.9 }}
@@ -388,44 +258,57 @@ export function HelpView() {
         transition={{ duration: 0.5 }}
       >
         <h2 className="text-xl font-semibold mb-4 gradient-text">Featured Articles</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {articles.map((article, i) => (
-            <motion.div
-              key={article.id}
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 + i * 0.08, duration: 0.4 }}
-            >
-              <Card className="card-hover card-glow h-full flex flex-col">
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-warm text-white shrink-0">
-                      <article.icon className="h-4 w-4" />
+        {articles.length === 0 ? (
+          <Card className="glass-card">
+            <CardContent className="flex flex-col items-center justify-center text-center py-12 px-6">
+              <BookOpen className="h-10 w-10 text-muted-foreground/40 mb-3" />
+              <p className="text-sm font-medium">No articles available yet</p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                We&apos;re putting the finishing touches on our knowledge base.
+                In the meantime, use the contact form below to reach our support team.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {articles.map((article, i) => (
+              <motion.div
+                key={article.id}
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 + i * 0.08, duration: 0.4 }}
+              >
+                <Card className="card-hover card-glow h-full flex flex-col">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-lg gradient-warm text-white shrink-0">
+                        <article.icon className="h-4 w-4" />
+                      </div>
+                      <Badge variant="secondary" className="text-xs">
+                        {article.readTime}
+                      </Badge>
                     </div>
-                    <Badge variant="secondary" className="text-xs">
-                      {article.readTime}
-                    </Badge>
-                  </div>
-                  <CardTitle className="text-sm leading-snug">{article.title}</CardTitle>
-                  <CardDescription className="text-xs line-clamp-3">
-                    {article.description}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="mt-auto pt-0">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full text-primary hover:text-primary/80"
-                    onClick={() => toast.info(`Opening "${article.title}"...`)}
-                  >
-                    Read More
-                    <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                  </Button>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+                    <CardTitle className="text-sm leading-snug">{article.title}</CardTitle>
+                    <CardDescription className="text-xs line-clamp-3">
+                      {article.description}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="mt-auto pt-0">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full text-primary hover:text-primary/80"
+                      onClick={() => toast.info(`Opening "${article.title}"...`)}
+                    >
+                      Read More
+                      <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                    </Button>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        )}
       </motion.div>
 
       {/* FAQ Accordion */}
@@ -444,7 +327,9 @@ export function HelpView() {
               <div className="text-center py-10">
                 <HelpCircle className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
                 <p className="text-sm text-muted-foreground">
-                  No FAQs match &ldquo;{searchQuery}&rdquo;. Try a different search term.
+                  {searchQuery.trim()
+                    ? `No FAQs match "${searchQuery}". Try a different search term.`
+                    : "No FAQs available yet. Use the contact form below to ask a question."}
                 </p>
               </div>
             ) : (
@@ -667,48 +552,73 @@ export function HelpView() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {systemStatus.map((service) => (
-                  <div
-                    key={service.name}
-                    className="flex items-center justify-between py-1"
-                  >
-                    <span className="text-sm text-muted-foreground">
-                      {service.name}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          service.status === "operational"
-                            ? "bg-emerald-500"
-                            : service.status === "degraded"
-                            ? "bg-amber-500"
-                            : "bg-red-500"
-                        } ${service.status === "operational" ? "animate-pulse" : ""}`}
+                {systemStatus.length === 0 ? (
+                  <div className="text-center py-6">
+                    <Activity className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
+                    <p className="text-sm text-muted-foreground">
+                      System status is being checked. Please wait…
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {systemStatus.map((service) => (
+                      <div
+                        key={service.name}
+                        className="flex items-center justify-between py-1"
+                      >
+                        <span className="text-sm text-muted-foreground">
+                          {service.name}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              service.status === "operational"
+                                ? "bg-emerald-500"
+                                : service.status === "degraded"
+                                ? "bg-amber-500"
+                                : "bg-red-500"
+                            } ${service.status === "operational" ? "animate-pulse" : ""}`}
+                          />
+                          <span
+                            className={`text-xs font-medium ${
+                              service.status === "operational"
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : service.status === "degraded"
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-red-600 dark:text-red-400"
+                            }`}
+                          >
+                            {service.status === "operational"
+                              ? "Operational"
+                              : service.status === "degraded"
+                              ? "Degraded"
+                              : "Down"}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex items-center gap-2 pt-2 border-t border-border/40">
+                      <CheckCircle2
+                        className={`h-4 w-4 ${
+                          systemStatus.every((s) => s.status === "operational")
+                            ? "text-emerald-500"
+                            : "text-amber-500"
+                        }`}
                       />
                       <span
                         className={`text-xs font-medium ${
-                          service.status === "operational"
+                          systemStatus.every((s) => s.status === "operational")
                             ? "text-emerald-600 dark:text-emerald-400"
-                            : service.status === "degraded"
-                            ? "text-amber-600 dark:text-amber-400"
-                            : "text-red-600 dark:text-red-400"
+                            : "text-amber-600 dark:text-amber-400"
                         }`}
                       >
-                        {service.status === "operational"
-                          ? "Operational"
-                          : service.status === "degraded"
-                          ? "Degraded"
-                          : "Down"}
+                        {systemStatus.every((s) => s.status === "operational")
+                          ? "All systems operational"
+                          : "Some services are degraded"}
                       </span>
                     </div>
-                  </div>
-                ))}
-                <div className="flex items-center gap-2 pt-2 border-t border-border/40">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                    All systems operational
-                  </span>
-                </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </motion.div>

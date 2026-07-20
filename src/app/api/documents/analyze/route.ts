@@ -21,7 +21,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Document not found" }, { status: 404 });
     }
 
-    const content = document.content || "Sample legal document content";
+    const content = document.content || "";
+    if (!content.trim()) {
+      return NextResponse.json(
+        { error: "This document has no text content to analyze. Please upload a text-based file." },
+        { status: 400 }
+      );
+    }
 
     if (action === "clauses") {
       // Check if clauses already exist
@@ -40,7 +46,15 @@ export async function POST(req: NextRequest) {
       );
 
       const clauseList = Array.isArray(clauses) ? clauses : [];
-      const created = [];
+      const created: Array<{
+        id: string;
+        createdAt: Date;
+        documentId: string;
+        title: string;
+        originalText: string;
+        explanation: string;
+        order: number;
+      }> = [];
 
       for (let i = 0; i < clauseList.length; i++) {
         const c = clauseList[i] as any;
@@ -80,7 +94,14 @@ export async function POST(req: NextRequest) {
       );
 
       const timelineList = Array.isArray(timeline) ? timeline : [];
-      const created = [];
+      const created: Array<{
+        id: string;
+        documentId: string;
+        title: string;
+        date: string;
+        description: string;
+        order: number;
+      }> = [];
 
       for (let i = 0; i < timelineList.length; i++) {
         const t = timelineList[i] as any;
