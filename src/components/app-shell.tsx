@@ -12,7 +12,10 @@ export function AppShell() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Check if user is already logged in
+    // Check if user is already logged in.
+    // /api/auth/me resolves the session for both Clerk (when configured) and
+    // the legacy cookie-based auth, so no Clerk-specific client logic is
+    // needed here.
     fetch("/api/auth/me")
       .then((res) => res.json())
       .then((data) => {

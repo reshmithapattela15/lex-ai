@@ -61,6 +61,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useAppStore, type DashboardView } from "@/lib/store";
+import { isClerkEnabled } from "@/lib/clerk-config";
 import { toast } from "sonner";
 
 interface NavItem {
@@ -351,6 +352,21 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+
+      // When Clerk is enabled, sign out of the Clerk session too. Clerk's
+      // frontend SDK exposes `window.Clerk.signOut` when the ClerkProvider is
+      // mounted. Using the global avoids importing Clerk's React hooks (which
+      // can only run inside the provider context).
+      if (isClerkEnabled && typeof window !== "undefined") {
+        const clerk = (window as unknown as {
+          Clerk?: { signOut?: (opts?: { redirectUrl?: string }) => Promise<void> | void };
+        }).Clerk;
+        if (clerk?.signOut) {
+          await clerk.signOut({ redirectUrl: "/" });
+          return;
+        }
+      }
+
       toast.success("Logged out successfully");
       setView("landing");
     } catch {

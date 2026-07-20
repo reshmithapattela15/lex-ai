@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { cookies } from "next/headers";
 import { randomUUID, createHmac } from "crypto";
+import { isClerkEnabled } from "@/lib/clerk-config";
 
 export interface SessionUser {
   id: string;
@@ -10,6 +11,7 @@ export interface SessionUser {
   role: string;
   company: string | null;
   plan: string;
+  clerkId: string | null;
 }
 
 const SESSION_COOKIE = "lexai_session";
@@ -79,7 +81,88 @@ export async function clearSessionCookie() {
   cookieStore.delete(SESSION_COOKIE);
 }
 
-export async function getCurrentUser(): Promise<SessionUser | null> {
+/**
+ * Ensure a local User row exists for the given Clerk user, creating or
+ * updating as needed. Keeps the local DB in sync with Clerk so the rest of the
+ * app (documents, chats, history, …) keeps working keyed off our User.id.
+ */
+export async function syncClerkUser(opts: {
+  clerkId: string;
+  email: string;
+  name?: string | null;
+  avatar?: string | null;
+  company?: string | null;
+}): Promise<SessionUser> {
+  // Try to find an existing user by clerkId, then by email.
+  let user = await db.user.findFirst({
+    where: { OR: [{ clerkId: opts.clerkId }, { email: opts.email }] },
+  });
+
+  if (user) {
+    user = await db.user.update({
+      where: { id: user.id },
+      data: {
+        clerkId: opts.clerkId,
+        email: opts.email,
+        name: opts.name ?? user.name,
+        avatar: opts.avatar ?? user.avatar,
+        company: opts.company ?? user.company,
+      },
+    });
+  } else {
+    user = await db.user.create({
+      data: {
+        clerkId: opts.clerkId,
+        email: opts.email,
+        name: opts.name ?? null,
+        avatar: opts.avatar ?? null,
+        company: opts.company ?? null,
+        role: "lawyer",
+        plan: "free",
+      },
+    });
+    await db.settings.create({ data: { userId: user.id } }).catch(() => {});
+  }
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    avatar: user.avatar,
+    role: user.role,
+    company: user.company,
+    plan: user.plan,
+    clerkId: user.clerkId,
+  };
+}
+
+async function getCurrentUserFromClerk(): Promise<SessionUser | null> {
+  if (!isClerkEnabled) return null;
+  try {
+    const { auth, currentUser } = await import("@clerk/nextjs/server");
+    const session = await auth();
+    if (!session?.userId) return null;
+
+    const clerkUser = await currentUser();
+    if (!clerkUser) return null;
+
+    const email = clerkUser.emailAddresses?.[0]?.emailAddress ?? "";
+    if (!email) return null;
+
+    return syncClerkUser({
+      clerkId: clerkUser.id,
+      email,
+      name: clerkUser.firstName
+        ? `${clerkUser.firstName} ${clerkUser.lastName ?? ""}`.trim()
+        : (clerkUser.username ?? null),
+      avatar: clerkUser.imageUrl ?? null,
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function getCurrentUserFromCookie(): Promise<SessionUser | null> {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE)?.value;
@@ -102,10 +185,24 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       role: user.role,
       company: user.company,
       plan: user.plan,
+      clerkId: user.clerkId,
     };
   } catch {
     return null;
   }
+}
+
+/**
+ * Resolve the current user.
+ *
+ * Prefers Clerk authentication when Clerk is configured, and falls back to the
+ * legacy cookie-based session otherwise. This lets every API route keep using
+ * `getCurrentUser`/`requireUser` unchanged across both auth backends.
+ */
+export async function getCurrentUser(): Promise<SessionUser | null> {
+  const clerkUser = await getCurrentUserFromClerk();
+  if (clerkUser) return clerkUser;
+  return getCurrentUserFromCookie();
 }
 
 export async function requireUser(): Promise<SessionUser> {
