@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "next-themes";
 import { useMounted } from "@/hooks/use-mounted";
+import { useClerk } from "@clerk/nextjs";
 import {
   Scale,
   LayoutDashboard,
@@ -61,7 +62,6 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useAppStore, type DashboardView } from "@/lib/store";
-import { isClerkEnabled } from "@/lib/clerk-config";
 import { toast } from "sonner";
 
 interface NavItem {
@@ -319,6 +319,7 @@ interface TopBarProps {
 }
 
 export function DashboardTopBar({ onMenuClick }: TopBarProps) {
+  const { signOut } = useClerk();
   const { theme, setTheme } = useTheme();
   const mounted = useMounted();
   const { setDashboardView, setView } = useAppStore();
@@ -350,29 +351,17 @@ export function DashboardTopBar({ onMenuClick }: TopBarProps) {
   }, []);
 
   const handleLogout = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
+  try {
+    toast.success("Logged out successfully");
 
-      // When Clerk is enabled, sign out of the Clerk session too. Clerk's
-      // frontend SDK exposes `window.Clerk.signOut` when the ClerkProvider is
-      // mounted. Using the global avoids importing Clerk's React hooks (which
-      // can only run inside the provider context).
-      if (isClerkEnabled && typeof window !== "undefined") {
-        const clerk = (window as unknown as {
-          Clerk?: { signOut?: (opts?: { redirectUrl?: string }) => Promise<void> | void };
-        }).Clerk;
-        if (clerk?.signOut) {
-          await clerk.signOut({ redirectUrl: "/" });
-          return;
-        }
-      }
-
-      toast.success("Logged out successfully");
-      setView("landing");
-    } catch {
-      toast.error("Logout failed");
-    }
-  };
+    await signOut({
+      redirectUrl: "/",
+    });
+  } catch (error) {
+    console.error("Clerk logout failed:", error);
+    toast.error("Logout failed. Please try again.");
+  }
+};
 
   const markAllRead = async () => {
     try {

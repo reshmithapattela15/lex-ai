@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { cookies } from "next/headers";
-import { randomUUID, createHmac } from "crypto";
+import { createHmac } from "crypto";
 import { isClerkEnabled } from "@/lib/clerk-config";
 
 export interface SessionUser {
@@ -15,22 +15,32 @@ export interface SessionUser {
 }
 
 const SESSION_COOKIE = "lexai_session";
-const SECRET = "lexai_secret_key_2024_production";
+const SECRET = process.env.SESSION_SECRET;
 
+if (!SECRET) {
+  throw new Error("SESSION_SECRET is missing from environment variables");
+}
 // Stateless session token: base64(userId:expires:signature)
 export async function createSession(userId: string): Promise<string> {
-  const expires = Date.now() + 1000 * 60 * 60 * 24 * 7; // 7 days
+  const expires = Date.now() + 1000 * 60 * 60 * 24 * 7;
   const payload = `${userId}:${expires}`;
-  const signature = createHmac("sha256", SECRET).update(payload).digest("hex");
-  const token = Buffer.from(`${payload}:${signature}`).toString("base64");
-  return token;
+
+  const signature = createHmac("sha256", SECRET)
+    .update(payload)
+    .digest("hex");
+
+  return Buffer.from(`${payload}:${signature}`).toString("base64");
 }
 
-function verifyToken(token: string): { userId: string; expires: number } | null {
+function verifyToken(
+  token: string
+): { userId: string; expires: number } | null {
   try {
     const decoded = Buffer.from(token, "base64").toString("utf-8");
     const parts = decoded.split(":");
+
     if (parts.length !== 3) return null;
+
     const userId = parts[0];
     const expires = parseInt(parts[1]);
     const signature = parts[2];
@@ -38,9 +48,12 @@ function verifyToken(token: string): { userId: string; expires: number } | null 
     if (expires < Date.now()) return null;
 
     const payload = `${userId}:${expires}`;
-    const expectedSig = createHmac("sha256", SECRET).update(payload).digest("hex");
 
-    if (signature !== expectedSig) return null;
+    const expectedSignature = createHmac("sha256", SECRET)
+      .update(payload)
+      .digest("hex");
+
+    if (signature !== expectedSignature) return null;
 
     return { userId, expires };
   } catch {
@@ -52,24 +65,26 @@ export async function hashPassword(password: string): Promise<string> {
   const encoder = new TextEncoder();
   const data = encoder.encode(password + "lexai_salt_2024");
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+
   return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
 }
 
 export async function verifyPassword(
   password: string,
-  hashed: string
+  hashedPassword: string
 ): Promise<boolean> {
-  const computed = await hashPassword(password);
-  return computed === hashed;
+  const computedPassword = await hashPassword(password);
+  return computedPassword === hashedPassword;
 }
 
 export async function setSessionCookie(token: string) {
   const cookieStore = await cookies();
+
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: false,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
@@ -82,46 +97,59 @@ export async function clearSessionCookie() {
 }
 
 /**
- * Ensure a local User row exists for the given Clerk user, creating or
- * updating as needed. Keeps the local DB in sync with Clerk so the rest of the
- * app (documents, chats, history, …) keeps working keyed off our User.id.
+ * Creates or updates the local database user using the Clerk user.
  */
-export async function syncClerkUser(opts: {
+export async function syncClerkUser(options: {
   clerkId: string;
   email: string;
   name?: string | null;
   avatar?: string | null;
   company?: string | null;
 }): Promise<SessionUser> {
-  // Try to find an existing user by clerkId, then by email.
   let user = await db.user.findFirst({
-    where: { OR: [{ clerkId: opts.clerkId }, { email: opts.email }] },
+    where: {
+      OR: [
+        { clerkId: options.clerkId },
+        { email: options.email },
+      ],
+    },
   });
 
   if (user) {
     user = await db.user.update({
-      where: { id: user.id },
+      where: {
+        id: user.id,
+      },
       data: {
-        clerkId: opts.clerkId,
-        email: opts.email,
-        name: opts.name ?? user.name,
-        avatar: opts.avatar ?? user.avatar,
-        company: opts.company ?? user.company,
+        clerkId: options.clerkId,
+        email: options.email,
+        name: options.name ?? user.name,
+        avatar: options.avatar ?? user.avatar,
+        company: options.company ?? user.company,
       },
     });
   } else {
     user = await db.user.create({
       data: {
-        clerkId: opts.clerkId,
-        email: opts.email,
-        name: opts.name ?? null,
-        avatar: opts.avatar ?? null,
-        company: opts.company ?? null,
+        clerkId: options.clerkId,
+        email: options.email,
+        name: options.name ?? null,
+        avatar: options.avatar ?? null,
+        company: options.company ?? null,
         role: "lawyer",
         plan: "free",
       },
     });
-    await db.settings.create({ data: { userId: user.id } }).catch(() => {});
+
+    await db.settings
+      .create({
+        data: {
+          userId: user.id,
+        },
+      })
+      .catch((error) => {
+        console.error("Failed to create user settings:", error);
+      });
   }
 
   return {
@@ -137,27 +165,47 @@ export async function syncClerkUser(opts: {
 }
 
 async function getCurrentUserFromClerk(): Promise<SessionUser | null> {
-  if (!isClerkEnabled) return null;
+  if (!isClerkEnabled) {
+    return null;
+  }
+
   try {
     const { auth, currentUser } = await import("@clerk/nextjs/server");
+
     const session = await auth();
-    if (!session?.userId) return null;
+
+    if (!session.userId) {
+      return null;
+    }
 
     const clerkUser = await currentUser();
-    if (!clerkUser) return null;
 
-    const email = clerkUser.emailAddresses?.[0]?.emailAddress ?? "";
-    if (!email) return null;
+    if (!clerkUser) {
+      return null;
+    }
 
-    return syncClerkUser({
+    const email =
+      clerkUser.primaryEmailAddress?.emailAddress ??
+      clerkUser.emailAddresses?.[0]?.emailAddress ??
+      "";
+
+    if (!email) {
+      console.error("The Clerk user does not have an email address.");
+      return null;
+    }
+
+    const name = clerkUser.firstName
+      ? `${clerkUser.firstName} ${clerkUser.lastName ?? ""}`.trim()
+      : clerkUser.username ?? null;
+
+    return await syncClerkUser({
       clerkId: clerkUser.id,
       email,
-      name: clerkUser.firstName
-        ? `${clerkUser.firstName} ${clerkUser.lastName ?? ""}`.trim()
-        : (clerkUser.username ?? null),
+      name,
       avatar: clerkUser.imageUrl ?? null,
     });
-  } catch {
+  } catch (error) {
+    console.error("Clerk user synchronization failed:", error);
     return null;
   }
 }
@@ -166,16 +214,26 @@ async function getCurrentUserFromCookie(): Promise<SessionUser | null> {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get(SESSION_COOKIE)?.value;
-    if (!token) return null;
+
+    if (!token) {
+      return null;
+    }
 
     const session = verifyToken(token);
-    if (!session) return null;
+
+    if (!session) {
+      return null;
+    }
 
     const user = await db.user.findUnique({
-      where: { id: session.userId },
+      where: {
+        id: session.userId,
+      },
     });
 
-    if (!user) return null;
+    if (!user) {
+      return null;
+    }
 
     return {
       id: user.id,
@@ -187,29 +245,29 @@ async function getCurrentUserFromCookie(): Promise<SessionUser | null> {
       plan: user.plan,
       clerkId: user.clerkId,
     };
-  } catch {
+  } catch (error) {
+    console.error("Legacy session authentication failed:", error);
     return null;
   }
 }
 
-/**
- * Resolve the current user.
- *
- * Prefers Clerk authentication when Clerk is configured, and falls back to the
- * legacy cookie-based session otherwise. This lets every API route keep using
- * `getCurrentUser`/`requireUser` unchanged across both auth backends.
- */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   const clerkUser = await getCurrentUserFromClerk();
-  if (clerkUser) return clerkUser;
-  return getCurrentUserFromCookie();
+
+  if (clerkUser) {
+    return clerkUser;
+  }
+
+  return await getCurrentUserFromCookie();
 }
 
 export async function requireUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
+
   if (!user) {
     throw new Error("Unauthorized");
   }
+
   return user;
 }
 

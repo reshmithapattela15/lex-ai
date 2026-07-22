@@ -2,60 +2,84 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { randomUUID } from "crypto";
-import { getZAI } from "@/lib/ai";
+import { getGemini } from "@/lib/ai";
 
-// ---------- GET: Return knowledge base articles, FAQs, and system status ----------
-//
-// Articles and FAQs are intentionally empty by default. The Help Center view
-// shows a friendly empty state ("No articles available yet") and exposes the
-// support-ticket form so users can still reach out. When a curated knowledge
-// base is added in the future, it can be returned here without touching the UI.
-//
-// System status checks are real liveness probes against the database and the
-// AI service so the dashboard reflects the actual state of the backend.
+type ServiceStatus = {
+  name: string;
+  status: "operational" | "degraded" | "down";
+};
 
-async function checkSystemStatus() {
-  const checks: Array<{ name: string; status: "operational" | "degraded" | "down" }> = [];
+async function checkSystemStatus(): Promise<ServiceStatus[]> {
+  const checks: ServiceStatus[] = [];
 
-  // Database check
+  // Database status
   try {
-    await db.user.count({ take: 1 });
-    checks.push({ name: "Database", status: "operational" });
-  } catch {
-    checks.push({ name: "Database", status: "down" });
+    await db.user.count();
+
+    checks.push({
+      name: "Database",
+      status: "operational",
+    });
+  } catch (error) {
+    console.error("Database status check failed:", error);
+
+    checks.push({
+      name: "Database",
+      status: "down",
+    });
   }
 
-  // AI engine check
+  // Gemini configuration status
   try {
-    const zai = await getZAI();
-    // Light-touch check: the SDK instance resolved and exposes the chat completions API
-    const hasChatApi = typeof zai?.chat?.completions?.create === "function";
-    checks.push({ name: "AI Engine", status: hasChatApi ? "operational" : "degraded" });
-  } catch {
-    checks.push({ name: "AI Engine", status: "down" });
+    const gemini = getGemini();
+
+    const hasGeminiAPI =
+      typeof gemini?.models?.generateContent === "function";
+
+    checks.push({
+      name: "AI Engine",
+      status: hasGeminiAPI ? "operational" : "degraded",
+    });
+  } catch (error) {
+    console.error("Gemini status check failed:", error);
+
+    checks.push({
+      name: "AI Engine",
+      status: "down",
+    });
   }
 
-  // Document processing piggybacks on the DB + AI engine status
-  const dbOk = checks.find((c) => c.name === "Database")?.status === "operational";
-  const aiOk = checks.find((c) => c.name === "AI Engine")?.status === "operational";
+  const databaseOperational =
+    checks.find((check) => check.name === "Database")?.status ===
+    "operational";
+
+  const aiOperational =
+    checks.find((check) => check.name === "AI Engine")?.status ===
+    "operational";
+
   checks.push({
     name: "Document Processing",
-    status: dbOk && aiOk ? "operational" : dbOk || aiOk ? "degraded" : "down",
+    status:
+      databaseOperational && aiOperational
+        ? "operational"
+        : databaseOperational || aiOperational
+          ? "degraded"
+          : "down",
   });
 
-  // Search service depends on the DB
   checks.push({
     name: "Search Service",
-    status: dbOk ? "operational" : "down",
+    status: databaseOperational ? "operational" : "down",
   });
 
-  // API gateway = this process, so it's up if we're responding
-  checks.push({ name: "API Gateway", status: "operational" });
+  checks.push({
+    name: "API Gateway",
+    status: "operational",
+  });
 
-  // Storage piggybacks on the DB
   checks.push({
     name: "Storage",
-    status: dbOk ? "operational" : "down",
+    status: databaseOperational ? "operational" : "down",
   });
 
   return checks;
@@ -64,12 +88,14 @@ async function checkSystemStatus() {
 export async function GET() {
   try {
     const user = await getCurrentUser();
+
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
-    // Articles and FAQs intentionally empty until a real knowledge base exists.
-    // The Help Center UI shows a proper empty state.
     const articles: Array<{
       id: string;
       title: string;
@@ -78,9 +104,12 @@ export async function GET() {
       category: string;
     }> = [];
 
-    const faqs: Array<{ id: string; question: string; answer: string }> = [];
+    const faqs: Array<{
+      id: string;
+      question: string;
+      answer: string;
+    }> = [];
 
-    // Real system status probes
     const systemStatus = await checkSystemStatus();
 
     return NextResponse.json({
@@ -90,6 +119,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error("Help GET error:", error);
+
     return NextResponse.json(
       { error: "Failed to fetch help data" },
       { status: 500 }
@@ -97,43 +127,71 @@ export async function GET() {
   }
 }
 
-// ---------- POST: Submit a support ticket ----------
-
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser();
+
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
-    const body = await req.json();
+    const body = await request.json();
+
     const { name, email, subject, message } = body as {
-      name: string;
-      email: string;
-      subject: string;
-      message: string;
+      name?: string;
+      email?: string;
+      subject?: string;
+      message?: string;
     };
 
-    if (!name?.trim() || !email?.trim() || !subject?.trim() || !message?.trim()) {
+    if (
+      !name?.trim() ||
+      !email?.trim() ||
+      !subject?.trim() ||
+      !message?.trim()
+    ) {
       return NextResponse.json(
         { error: "All fields are required" },
         { status: 400 }
       );
     }
 
-    const ticketId = `TKT-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const emailIsValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+      email.trim()
+    );
+
+    if (!emailIsValid) {
+      return NextResponse.json(
+        { error: "Enter a valid email address" },
+        { status: 400 }
+      );
+    }
+
+    if (subject.trim().length > 200 || message.trim().length > 5000) {
+      return NextResponse.json(
+        { error: "The subject or message is too long" },
+        { status: 400 }
+      );
+    }
+
+    const ticketId = `TKT-${randomUUID()
+      .slice(0, 8)
+      .toUpperCase()}`;
 
     await db.historyItem.create({
       data: {
         userId: user.id,
         action: "support_ticket",
-        title: `Support ticket: ${subject}`,
+        title: `Support ticket: ${subject.trim()}`,
         meta: JSON.stringify({
           ticketId,
-          name,
-          email,
-          subject,
-          message,
+          name: name.trim(),
+          email: email.trim(),
+          subject: subject.trim(),
+          message: message.trim(),
           timestamp: new Date().toISOString(),
         }),
       },
@@ -145,6 +203,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Help POST error:", error);
+
     return NextResponse.json(
       { error: "Failed to submit support ticket" },
       { status: 500 }

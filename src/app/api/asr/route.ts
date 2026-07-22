@@ -1,48 +1,111 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import ZAI from "z-ai-web-dev-sdk";
+import { getGemini } from "@/lib/ai";
 
-let zaiInstance: Awaited<ReturnType<typeof ZAI.create>> | null = null;
+const MAX_AUDIO_SIZE = 20 * 1024 * 1024;
 
-async function getZAI() {
-  if (!zaiInstance) {
-    zaiInstance = await ZAI.create();
-  }
-  return zaiInstance;
-}
+const ALLOWED_AUDIO_TYPES = [
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/webm",
+  "audio/mp4",
+  "audio/m4a",
+  "audio/ogg",
+];
 
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser();
+
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
     }
 
-    const formData = await req.formData();
-    const audioFile = formData.get("audio") as File | null;
+    const formData = await request.formData();
+    const audioFile = formData.get("audio");
 
-    if (!audioFile) {
-      return NextResponse.json({ error: "No audio file provided" }, { status: 400 });
+    if (!(audioFile instanceof File)) {
+      return NextResponse.json(
+        { error: "No audio file provided" },
+        { status: 400 }
+      );
     }
 
-    // Convert audio to base64
+    if (audioFile.size === 0) {
+      return NextResponse.json(
+        { error: "The audio file is empty" },
+        { status: 400 }
+      );
+    }
+
+    if (audioFile.size > MAX_AUDIO_SIZE) {
+      return NextResponse.json(
+        { error: "Audio file must be smaller than 20 MB" },
+        { status: 400 }
+      );
+    }
+
+    const mimeType = audioFile.type || "audio/webm";
+
+    if (!ALLOWED_AUDIO_TYPES.includes(mimeType)) {
+      return NextResponse.json(
+        { error: `Unsupported audio format: ${mimeType}` },
+        { status: 400 }
+      );
+    }
+
     const arrayBuffer = await audioFile.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    const base64Audio = buffer.toString("base64");
+    const base64Audio = Buffer.from(arrayBuffer).toString("base64");
 
-    const zai = await getZAI();
+    const gemini = getGemini();
 
-    const result = await (zai as any).asr.create({
-      file: base64Audio,
+    const response = await gemini.models.generateContent({
+      model: "gemini-3.6-flash",
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: `Transcribe this audio accurately.
+
+Return only the spoken words.
+Do not add explanations, headings, timestamps, or Markdown.
+Preserve the language used by the speaker.
+If there is no understandable speech, return an empty response.`,
+            },
+            {
+              inlineData: {
+                mimeType,
+                data: base64Audio,
+              },
+            },
+          ],
+        },
+      ],
     });
 
-    const transcript = result?.text || result?.transcript || "";
+    const transcript = response.text?.trim() ?? "";
 
-    return NextResponse.json({ text: transcript });
+    if (!transcript) {
+      return NextResponse.json(
+        { error: "No understandable speech was detected" },
+        { status: 422 }
+      );
+    }
+
+    return NextResponse.json({
+      text: transcript,
+    });
   } catch (error) {
-    console.error("ASR error:", error);
+    console.error("Gemini speech recognition error:", error);
+
     return NextResponse.json(
-      { error: "Speech recognition failed" },
+      { error: "Speech recognition failed. Please try again." },
       { status: 500 }
     );
   }
