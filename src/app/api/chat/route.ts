@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { aiChat, aiJSON, LEGAL_PROMPTS } from "@/lib/ai";
+import { aiChat, LEGAL_PROMPTS } from "@/lib/ai";
 
 export async function POST(req: NextRequest) {
   try {
@@ -58,14 +58,28 @@ export async function POST(req: NextRequest) {
       take: 10,
     });
 
-    const messages = [
-      { role: "system" as const, content: LEGAL_PROMPTS.CHAT },
-      ...history.map((m) => ({
-        role: m.role as "user" | "assistant",
-        content: m.content + (m.role === "user" ? context : ""),
-      })),
-    ];
+    const systemPrompt = context
+  ? `${LEGAL_PROMPTS.CHAT}
 
+An uploaded legal document is available below.
+
+Use this document when the user's question is about it. Base document-specific claims only on this context. If the requested information is not present, clearly say that it was not found in the uploaded document.
+
+${context}`
+  : `${LEGAL_PROMPTS.CHAT}
+
+No document is currently selected. Answer permitted general questions about law and the judiciary.`;
+
+const messages = [
+  {
+    role: "system" as const,
+    content: systemPrompt,
+  },
+  ...history.map((m) => ({
+    role: m.role as "user" | "assistant",
+    content: m.content,
+  })),
+];
     const response = await aiChat(messages);
 
     // Save assistant message
